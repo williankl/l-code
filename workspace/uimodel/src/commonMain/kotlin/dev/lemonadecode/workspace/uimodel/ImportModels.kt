@@ -3,7 +3,7 @@ package dev.lemonadecode.workspace.uimodel
 import androidx.compose.runtime.Immutable
 import dev.lemonadecode.platform.localization.LemonadeCodeString
 
-/** Settings › Import sessions: what other tools have, ticked to bring over. */
+/** Settings › Sessions › Import sessions: what other tools have, ticked to bring over. */
 @Immutable
 public data class ImportSessionsModel(
   /** The tools it can import from, for the settings list, e.g. `herdr`. */

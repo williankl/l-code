@@ -98,23 +98,23 @@ public sealed interface WorkspaceEvent {
   public data object ToggleSettings : WorkspaceEvent
   public data object DismissSettings : WorkspaceEvent
 
-  /** Opens one item of the settings list on its own page. */
+  /** Opens a group of the settings list on its own page, or a page inside a group. */
   public data class OpenSettingsPage(val page: SettingsPage) : WorkspaceEvent
 
-  /** Back from a settings page to the list; Esc on the list closes settings. */
+  /** Back one step, from a page to its group or from a group to the list; Esc on the list closes settings. */
   public data object SettingsBack : WorkspaceEvent
   public data class SetTheme(val theme: ThemeOption) : WorkspaceEvent
   public data class SetLanguage(val language: LanguageOption) : WorkspaceEvent
   public data class SetKeepAwake(val enabled: Boolean) : WorkspaceEvent
   public data class SetStatusSounds(val enabled: Boolean) : WorkspaceEvent
 
-  /** Settings › Sounds › Play: lets you hear [sound], whether status sounds are on or not. */
+  /** Settings › Sessions › Sounds › Play: lets you hear [sound], whether status sounds are on or not. */
   public data class PlayStatusSound(val sound: StatusSound) : WorkspaceEvent
 
-  /** Settings › Appearance › Animations. */
+  /** Settings › General › Animations. */
   public data class SetAnimations(val enabled: Boolean) : WorkspaceEvent
 
-  /** Settings › Copy on select. */
+  /** Settings › Terminal › Copy on select. */
   public data class SetCopyOnSelect(val enabled: Boolean) : WorkspaceEvent
 
   /** Copy on select put a selection in the terminal on the clipboard: confirms it with a toast. */
@@ -130,7 +130,7 @@ public sealed interface WorkspaceEvent {
   /** Quits so the downloaded version takes its place; the sessions come back after. */
   public data object RestartToUpdate : WorkspaceEvent
 
-  /** Settings › Import sessions: ticks or unticks the session with [key]. */
+  /** Settings › Sessions › Import sessions: ticks or unticks the session with [key]. */
   public data class ToggleImportSession(val key: String) : WorkspaceEvent
 
   /** Ticks every session of the tool [sourceId] that can come over, or unticks them all. */

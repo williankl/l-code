@@ -60,11 +60,19 @@ private fun SettingsListPreview() = ShowcasePreview(WorkspaceShowcase.SettingsLi
 
 @Preview
 @Composable
+private fun SettingsGeneralPreview() = ShowcasePreview(WorkspaceShowcase.SettingsGeneral)
+
+@Preview
+@Composable
+private fun SettingsTerminalPreview() = ShowcasePreview(WorkspaceShowcase.SettingsTerminal)
+
+@Preview
+@Composable
 private fun SettingsLanguagePreview() = ShowcasePreview(WorkspaceShowcase.SettingsLanguage)
 
 @Preview
 @Composable
-private fun SettingsSoundsPreview() = ShowcasePreview(WorkspaceShowcase.SettingsSounds)
+private fun SettingsSessionsPreview() = ShowcasePreview(WorkspaceShowcase.SettingsSessions)
 
 @Preview
 @Composable

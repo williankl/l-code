@@ -113,8 +113,8 @@ public enum class WorkspaceShowcase(
     "Closing a session in a worktree",
     "No other session uses the worktree of generating-bugs, so closing it asks whether to delete that too. It has uncommitted changes; its branch stays either way.",
   ),
-  SettingsList("8a", "Settings list", "Eight rows show their current value; the gear's dot says an update is out. Open one to change it."),
-  SettingsLanguage("8b", "Language, Deutsch chosen", "Each language in its own name, with its flag. The whole app follows at once."),
+  SettingsList("8a", "Settings list", "Five groups show their current value; the gear's dot says an update is out. Open one to change it."),
+  SettingsLanguage("8b", "General › Language, Deutsch chosen", "Each language in its own name, with its flag. The whole app follows at once."),
   SettingsPlugins("8c", "Plugins › Mobile", "The Mobile plugin mirrors Android and iOS screens, pairs devices and reads their logs."),
   SettingsUpdates("8d", "Updates, 1.9.0 available", "What's new, then Update now. It downloads, then a restart finishes it."),
   DeviceList("8e", "Devices · list", "Connected devices, Android and iOS apart. Pairing starts at the bottom. The Galaxy is in a window of its own.", widthDp = 420, heightDp = 800, part = ShowcasePart.Devices),
@@ -180,7 +180,11 @@ public enum class WorkspaceShowcase(
     "Comparing sound files",
     "A changed sound before and after, each with a player and its waveform, on one time scale; a new sound has one side.",
   ),
-  SettingsSounds("8q", "Settings › Sounds", "A ding when an agent finishes, two when it needs input, from any session. Play lets you hear each one."),
+  SettingsSessions(
+    "8q",
+    "Settings › Sessions",
+    "What the app does as sessions work: keep the computer awake, and a ding when an agent finishes, two when it needs input. Play lets you hear each one. Import sessions is a page further in.",
+  ),
   DeviceWindow("8r", "Device · a window of its own", "A device's ↗ in the list mirrors it in its own window, screen and logs, beside others. Its frame closes it.", widthDp = 760, heightDp = 880, part = ShowcasePart.DeviceWindow),
   DraggingSession(
     "6e",
@@ -199,9 +203,11 @@ public enum class WorkspaceShowcase(
   ),
   SettingsImport(
     "8s",
-    "Settings › Import sessions",
+    "Settings › Sessions › Import sessions",
     "What herdr has, to tick and bring over: a worktree sits under its repository, Claude Code conversations come along, and one imported before or whose folder is gone can't be ticked.",
   ),
+  SettingsGeneral("8t", "Settings › General", "The theme, animations, and a row into Language, which shows the language picked."),
+  SettingsTerminal("8u", "Settings › Terminal", "Copy on select copies a selection in the terminal as it's made."),
   ;
 
   public fun model(eventSink: (WorkspaceEvent) -> Unit = {}): WorkspaceModel = WorkspaceModelMapper.map(scene.input, eventSink)
@@ -546,7 +552,7 @@ private fun sceneFor(showcase: WorkspaceShowcase): Scene = when (showcase) {
     ),
   )
   WorkspaceShowcase.DiffSounds -> soundsScene()
-  WorkspaceShowcase.SettingsSounds -> settingsScene(SettingsPage.Sounds, update = UpdateState.None)
+  WorkspaceShowcase.SettingsSessions -> settingsScene(SettingsPage.Sessions, update = UpdateState.None)
   WorkspaceShowcase.DraggingSession -> draggingScene()
   WorkspaceShowcase.MovingInMenu -> treeScene(sessionMenu = SessionId("r2"))
   WorkspaceShowcase.ArchivedSessions -> treeScene(sessions = treeSessions.filterNot { it.id.value == "r2" }).let { scene ->
@@ -557,9 +563,11 @@ private fun sceneFor(showcase: WorkspaceShowcase): Scene = when (showcase) {
     val imports = ImportViewState(scans = listOf(ShowcaseImports.herdr), ticked = ShowcaseImports.ticked)
     scene.copy(input = scene.input.copy(view = scene.input.view.copy(imports = imports)))
   }
+  WorkspaceShowcase.SettingsGeneral -> settingsScene(SettingsPage.General, update = UpdateState.None)
+  WorkspaceShowcase.SettingsTerminal -> settingsScene(SettingsPage.Terminal, update = UpdateState.None)
 }
 
-/** Made-up sessions herdr has, for Settings › Import sessions. */
+/** Made-up sessions herdr has, for Settings › Sessions › Import sessions. */
 private object ShowcaseImports {
   private val herdrSource = ImportSource(id = "herdr", name = "herdr")
   private val storefront = ImportableSession("herdr:default:w1", "storefront", null, Repo, conversation = "0b6f3c2e-4a51-4f7d-9d8e-1c2b3a4d5e6f")

@@ -5,7 +5,6 @@
   <string name="sessions_collapse">Recolher sessões</string>
   <string name="sessions_expand">Expandir sessões</string>
   <string name="settings_title">Definições</string>
-  <string name="settings_appearance">Aparência</string>
   <string name="theme_dark">Escuro</string>
   <string name="theme_light">Claro</string>
   <string name="theme_system">Sistema</string>
@@ -25,14 +24,23 @@
   </plurals>
   <string name="keep_awake_idle">Ligado · nenhuma sessão a trabalhar, pode adormecer</string>
 
+  <!-- The settings list: its groups, and how many of a group's switches are on. -->
+  <string name="settings_general">Geral</string>
+  <string name="settings_sessions">Sessões</string>
+  <string name="settings_terminal">Terminal</string>
+  <plurals name="settings_switches_on">
+    <item quantity="one">%1$d ligado</item>
+    <item quantity="many">%1$d ligados</item>
+    <item quantity="other">%1$d ligados</item>
+  </plurals>
+  <string name="settings_all_off">Tudo desligado</string>
   <string name="settings_back">Voltar</string>
   <string name="settings_language">Idioma</string>
   <string name="settings_plugins">Plugins</string>
   <string name="settings_updates">Atualizações</string>
-  <string name="value_on">Ligado</string>
   <string name="value_off">Desligado</string>
 
-  <!-- Settings › Language. Each language's own name is shown as is; these are the names in this language. -->
+  <!-- Settings › General › Language. Each language's own name is shown as is; these are the names in this language. -->
   <string name="language_match_system">Idioma do sistema</string>
   <string name="language_english">Inglês</string>
   <string name="language_german">Alemão</string>
@@ -41,7 +49,7 @@
   <string name="language_portuguese">Português</string>
   <string name="language_slovak">Eslovaco</string>
 
-  <!-- Settings › Sounds. Play uses preview_play. -->
+  <!-- Settings › Sessions › Sounds. Play uses preview_play. -->
   <string name="settings_sounds">Sons</string>
   <string name="sounds_description">Toca um sinal quando o agente de uma sessão termina, e um sinal duplo quando precisa de ti.</string>
   <string name="sounds_finished">O agente terminou</string>

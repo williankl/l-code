@@ -5,10 +5,35 @@ import dev.lemonadecode.platform.localization.LemonadeCodeString
 
 public enum class ThemeOption { Dark, Light, System }
 
-/** The settings popover shows its list, or one item's own page. */
-public enum class SettingsPage { List, Appearance, Language, CopyOnSelect, KeepAwake, Sounds, Plugins, Updates, ImportSessions }
+/**
+ * The settings popover shows its list, a group's page, or a page inside a group: Language under
+ * General, Import sessions under Sessions.
+ */
+public enum class SettingsPage {
+  List,
+  General,
+  Sessions,
+  Terminal,
+  Plugins,
+  Updates,
+  Language,
+  ImportSessions,
+  ;
 
-/** The sounds Settings › Sounds lets you hear: one ding when an agent finishes, two when it needs input. */
+  /** Where Back goes from here; null for the list, where it closes settings. */
+  public val parent: SettingsPage?
+    get() = when (this) {
+      List -> null
+      Language -> General
+      ImportSessions -> Sessions
+      General, Sessions, Terminal, Plugins, Updates -> List
+    }
+
+  /** How many steps from the list: 0 for the list, 1 for a group, 2 for a page inside one. */
+  public val depth: Int get() = generateSequence(parent) { it.parent }.count()
+}
+
+/** The sounds Settings › Sessions › Sounds lets you hear: one ding when an agent finishes, two when it needs input. */
 public enum class StatusSound { Finished, NeedsInput }
 
 /** The interface language; [System] follows the computer's. [tag] is the language's BCP 47 tag. */

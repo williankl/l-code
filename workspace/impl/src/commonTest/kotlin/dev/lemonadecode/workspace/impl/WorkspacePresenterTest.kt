@@ -332,13 +332,30 @@ class WorkspacePresenterTest {
   }
 
   @Test
-  fun `each settings item opens its own page, and Esc goes back to the list, then closes`() = runTest {
+  fun `each settings group opens its own page, and Esc goes back to the list, then closes`() = runTest {
     presenter.test {
       awaitItem().eventSink(WorkspaceEvent.ToggleSettings)
       val list = awaitItemWhere { it.settings.open }
       assertEquals(SettingsPage.List, list.settings.page)
-      list.eventSink(WorkspaceEvent.OpenSettingsPage(SettingsPage.Language))
+      list.eventSink(WorkspaceEvent.OpenSettingsPage(SettingsPage.Terminal))
+      awaitItemWhere { it.settings.page == SettingsPage.Terminal }.eventSink(WorkspaceEvent.SettingsBack)
+      awaitItemWhere { it.settings.page == SettingsPage.List && it.settings.open }.eventSink(WorkspaceEvent.SettingsBack)
+      awaitItemWhere { !it.settings.open }
+    }
+  }
+
+  @Test
+  fun `a page inside a group goes back to its group, then the list, then closes`() = runTest {
+    presenter.test {
+      awaitItem().eventSink(WorkspaceEvent.ToggleSettings)
+      awaitItemWhere { it.settings.open }.eventSink(WorkspaceEvent.OpenSettingsPage(SettingsPage.General))
+      awaitItemWhere { it.settings.page == SettingsPage.General }.eventSink(WorkspaceEvent.OpenSettingsPage(SettingsPage.Language))
       awaitItemWhere { it.settings.page == SettingsPage.Language }.eventSink(WorkspaceEvent.SettingsBack)
+      awaitItemWhere { it.settings.page == SettingsPage.General }.eventSink(WorkspaceEvent.SettingsBack)
+      awaitItemWhere { it.settings.page == SettingsPage.List }.eventSink(WorkspaceEvent.OpenSettingsPage(SettingsPage.Sessions))
+      awaitItemWhere { it.settings.page == SettingsPage.Sessions }.eventSink(WorkspaceEvent.OpenSettingsPage(SettingsPage.ImportSessions))
+      awaitItemWhere { it.settings.page == SettingsPage.ImportSessions }.eventSink(WorkspaceEvent.SettingsBack)
+      awaitItemWhere { it.settings.page == SettingsPage.Sessions }.eventSink(WorkspaceEvent.SettingsBack)
       awaitItemWhere { it.settings.page == SettingsPage.List && it.settings.open }.eventSink(WorkspaceEvent.SettingsBack)
       awaitItemWhere { !it.settings.open }
     }

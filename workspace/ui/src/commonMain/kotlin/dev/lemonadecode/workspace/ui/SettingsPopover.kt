@@ -31,7 +31,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -47,8 +50,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import com.teya.lemonade.Button
 import com.teya.lemonade.CountryFlag
+import com.teya.lemonade.HorizontalDivider
 import com.teya.lemonade.Icon
 import com.teya.lemonade.IconButton
 import com.teya.lemonade.LemonadeTheme
@@ -97,12 +102,16 @@ import dev.lemonadecode.workspace.strings.plugins_open_devices
 import dev.lemonadecode.workspace.strings.plugins_value_mobile
 import dev.lemonadecode.workspace.strings.plugins_value_none
 import dev.lemonadecode.workspace.strings.preview_play
-import dev.lemonadecode.workspace.strings.settings_appearance
+import dev.lemonadecode.workspace.strings.settings_all_off
 import dev.lemonadecode.workspace.strings.settings_back
+import dev.lemonadecode.workspace.strings.settings_general
 import dev.lemonadecode.workspace.strings.settings_import
 import dev.lemonadecode.workspace.strings.settings_language
 import dev.lemonadecode.workspace.strings.settings_plugins
+import dev.lemonadecode.workspace.strings.settings_sessions
 import dev.lemonadecode.workspace.strings.settings_sounds
+import dev.lemonadecode.workspace.strings.settings_switches_on
+import dev.lemonadecode.workspace.strings.settings_terminal
 import dev.lemonadecode.workspace.strings.settings_title
 import dev.lemonadecode.workspace.strings.settings_updates
 import dev.lemonadecode.workspace.strings.sounds_description
@@ -120,8 +129,6 @@ import dev.lemonadecode.workspace.strings.updates_install
 import dev.lemonadecode.workspace.strings.updates_install_busy
 import dev.lemonadecode.workspace.strings.updates_restart
 import dev.lemonadecode.workspace.strings.updates_whats_new
-import dev.lemonadecode.workspace.strings.value_off
-import dev.lemonadecode.workspace.strings.value_on
 import dev.lemonadecode.workspace.uimodel.LanguageOption
 import dev.lemonadecode.workspace.uimodel.SessionStatus
 import dev.lemonadecode.workspace.uimodel.SettingsModel
@@ -132,6 +139,7 @@ import dev.lemonadecode.workspace.uimodel.UpdatePhase
 import dev.lemonadecode.workspace.uimodel.UpdatesModel
 import dev.lemonadecode.workspace.uimodel.WorkspaceEvent
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private val SettingsWidth = 360.dp
@@ -144,9 +152,10 @@ private val ThemeTabs = listOf(
 )
 
 /**
- * Settings, one step at a time: a short list where each item shows its value, and a page of its
- * own for changing it. Escape goes back to the list, then closes. A page slides in from the right
- * and the list comes back from the left, as the panel's height follows.
+ * Settings, one step at a time: a short list of groups, each showing its value, a page of its own
+ * for each group, and a page inside a group for Language and Import sessions. Escape goes back a
+ * step, then closes. A deeper page slides in from the right and the one above comes back from the
+ * left, as the panel's height follows.
  */
 @Composable
 internal fun SettingsPopover(
@@ -165,7 +174,7 @@ internal fun SettingsPopover(
   ) {
     AnimatedContent(
       targetState = settings.page,
-      transitionSpec = { settingsPageTransition(forward = targetState != SettingsPage.List, animate = animate) },
+      transitionSpec = { settingsPageTransition(forward = targetState.depth > initialState.depth, animate = animate) },
       label = "settings page",
     ) { page ->
       Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
@@ -173,19 +182,21 @@ internal fun SettingsPopover(
           SettingsList(settings = settings, onEvent = onEvent)
         } else {
           SettingsPageHeader(page = page, onBack = { onEvent(WorkspaceEvent.SettingsBack) })
+          // A page taller than the window, like Sessions in a short one, scrolls under its header.
           Column(
             verticalArrangement = Arrangement.spacedBy(spacing),
-            modifier = Modifier.padding(start = LemonadeTheme.spaces.spacing200, end = LemonadeTheme.spaces.spacing200, bottom = LemonadeTheme.spaces.spacing200),
+            modifier = Modifier
+              .verticalScroll(rememberScrollState())
+              .padding(start = LemonadeTheme.spaces.spacing200, end = LemonadeTheme.spaces.spacing200, bottom = LemonadeTheme.spaces.spacing200),
           ) {
             when (page) {
               SettingsPage.List -> Unit
-              SettingsPage.Appearance -> AppearancePage(settings = settings, onEvent = onEvent)
-              SettingsPage.Language -> LanguagePage(settings = settings, onEvent = onEvent)
-              SettingsPage.CopyOnSelect -> CopyOnSelectPage(settings = settings, onEvent = onEvent)
-              SettingsPage.KeepAwake -> KeepAwakePage(settings = settings, onEvent = onEvent)
-              SettingsPage.Sounds -> SoundsPage(settings = settings, onEvent = onEvent)
+              SettingsPage.General -> GeneralPage(settings = settings, onEvent = onEvent)
+              SettingsPage.Sessions -> SessionsPage(settings = settings, onEvent = onEvent)
+              SettingsPage.Terminal -> TerminalPage(settings = settings, onEvent = onEvent)
               SettingsPage.Plugins -> PluginsPage(settings = settings, onEvent = onEvent)
               SettingsPage.Updates -> UpdatesPage(updates = settings.updates, onEvent = onEvent)
+              SettingsPage.Language -> LanguagePage(settings = settings, onEvent = onEvent)
               SettingsPage.ImportSessions -> ImportSessionsPage(imports = settings.imports, onEvent = onEvent)
             }
           }
@@ -195,7 +206,11 @@ internal fun SettingsPopover(
   }
 }
 
-/** Deeper pages come in from the right and the list comes back from the left, a quarter-width away. */
+/**
+ * A deeper page comes in from the right and the one above it comes back from the left, a
+ * quarter-width away: [forward] is going down a level, from the list to a group or from a group
+ * to a page inside it.
+ */
 private fun AnimatedContentTransitionScope<SettingsPage>.settingsPageTransition(
   forward: Boolean,
   animate: Boolean,
@@ -224,35 +239,22 @@ private fun ColumnScope.SettingsList(
   )
   Column {
     SettingsRow(
-      icon = if (settings.theme == ThemeOption.Light) LemonadeIcons.Sun else LemonadeIcons.Moon,
-      label = stringResource(Res.string.settings_appearance),
-      value = stringResource(ThemeTabs.first { it.first == settings.theme }.second),
-      onClick = { onEvent(WorkspaceEvent.OpenSettingsPage(SettingsPage.Appearance)) },
+      icon = LemonadeIcons.SettingsSlider,
+      label = stringResource(Res.string.settings_general),
+      value = "${stringResource(ThemeTabs.first { it.first == settings.theme }.second)} · ${languageName(settings.language)}",
+      onClick = { onEvent(WorkspaceEvent.OpenSettingsPage(SettingsPage.General)) },
     )
     SettingsRow(
-      icon = LemonadeIcons.Globe,
-      label = stringResource(Res.string.settings_language),
-      value = if (settings.language == LanguageOption.System) stringResource(Res.string.language_match_system) else settings.language.nativeName,
-      flag = settings.language.flag,
-      onClick = { onEvent(WorkspaceEvent.OpenSettingsPage(SettingsPage.Language)) },
+      icon = LemonadeIcons.StackThree,
+      label = stringResource(Res.string.settings_sessions),
+      value = switchesOn(settings.keepAwake, settings.statusSounds),
+      onClick = { onEvent(WorkspaceEvent.OpenSettingsPage(SettingsPage.Sessions)) },
     )
     SettingsRow(
-      icon = LemonadeIcons.Copy,
-      label = stringResource(Res.string.copy_on_select_title),
-      value = stringResource(if (settings.copyOnSelect) Res.string.value_on else Res.string.value_off),
-      onClick = { onEvent(WorkspaceEvent.OpenSettingsPage(SettingsPage.CopyOnSelect)) },
-    )
-    SettingsRow(
-      icon = LemonadeIcons.Lightning,
-      label = stringResource(Res.string.keep_awake_title),
-      value = stringResource(if (settings.keepAwake) Res.string.value_on else Res.string.value_off),
-      onClick = { onEvent(WorkspaceEvent.OpenSettingsPage(SettingsPage.KeepAwake)) },
-    )
-    SettingsRow(
-      icon = LemonadeIcons.Bell,
-      label = stringResource(Res.string.settings_sounds),
-      value = stringResource(if (settings.statusSounds) Res.string.value_on else Res.string.value_off),
-      onClick = { onEvent(WorkspaceEvent.OpenSettingsPage(SettingsPage.Sounds)) },
+      icon = LemonadeIcons.Computer,
+      label = stringResource(Res.string.settings_terminal),
+      value = switchesOn(settings.copyOnSelect),
+      onClick = { onEvent(WorkspaceEvent.OpenSettingsPage(SettingsPage.Terminal)) },
     )
     SettingsRow(
       icon = LemonadeIcons.Puzzle,
@@ -267,30 +269,36 @@ private fun ColumnScope.SettingsList(
       attention = settings.updates.needsAttention,
       onClick = { onEvent(WorkspaceEvent.OpenSettingsPage(SettingsPage.Updates)) },
     )
-    SettingsRow(
-      icon = LemonadeIcons.LogIn,
-      label = stringResource(Res.string.settings_import),
-      value = settings.imports.sourceNames,
-      onClick = { onEvent(WorkspaceEvent.OpenSettingsPage(SettingsPage.ImportSessions)) },
-    )
   }
 }
 
-/** One item of the settings list: icon, name, current value and a chevron to its page. */
+/** A group's value in the list: how many of its switches are on, or that none is. */
+@Composable
+private fun switchesOn(vararg switches: Boolean): String {
+  val on = switches.count { it }
+  return if (on == 0) stringResource(Res.string.settings_all_off) else pluralStringResource(Res.plurals.settings_switches_on, on, on)
+}
+
+/** The language picked, in its own name, or Match system. */
+@Composable
+private fun languageName(language: LanguageOption): String = if (language == LanguageOption.System) stringResource(Res.string.language_match_system) else language.nativeName
+
+/** One row of the settings list, or of a group's page into a page of its own: icon, name, current value and a chevron. */
 @Composable
 private fun SettingsRow(
   icon: LemonadeIcons,
   label: String,
   value: String,
   onClick: () -> Unit,
+  modifier: Modifier = Modifier,
   flag: LemonadeCountryFlags? = null,
   attention: Boolean = false,
 ) {
   val colors = LemonadeTheme.colors
   val spaces = LemonadeTheme.spaces
-  HoverRow(onClick = onClick, role = Role.Button, minHeight = RowMinHeight) {
+  HoverRow(onClick = onClick, role = Role.Button, minHeight = RowMinHeight, modifier = modifier) {
     LemonadeUi.Icon(icon = icon, contentDescription = null, size = LemonadeAssetSize.Medium, tint = colors.content.contentSecondary)
-    // Some languages need two lines for "Keep awake while sessions work".
+    // Some languages need two lines for a long name, like "Importovať relácie".
     LemonadeUi.Text(
       text = label,
       textStyle = LemonadeTheme.typography.bodySmallMedium,
@@ -312,19 +320,28 @@ private fun SettingsRow(
   }
 }
 
+/**
+ * Widens a row by [horizontal] on each side, past the page's own padding, so a row into a deeper
+ * page lights up edge to edge like the list's rows and its icon lines up with the text above it.
+ */
+private fun Modifier.bleed(horizontal: Dp): Modifier = layout { measurable, constraints ->
+  val extra = horizontal.roundToPx() * 2
+  val placeable = measurable.measure(constraints.offset(horizontal = extra))
+  layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
+}
+
 @Composable
 private fun SettingsPageHeader(
   page: SettingsPage,
   onBack: () -> Unit,
 ) {
   val title = when (page) {
-    SettingsPage.List, SettingsPage.Appearance -> Res.string.settings_appearance
-    SettingsPage.Language -> Res.string.settings_language
-    SettingsPage.CopyOnSelect -> Res.string.copy_on_select_title
-    SettingsPage.KeepAwake -> Res.string.keep_awake_title
-    SettingsPage.Sounds -> Res.string.settings_sounds
+    SettingsPage.List, SettingsPage.General -> Res.string.settings_general
+    SettingsPage.Sessions -> Res.string.settings_sessions
+    SettingsPage.Terminal -> Res.string.settings_terminal
     SettingsPage.Plugins -> Res.string.settings_plugins
     SettingsPage.Updates -> Res.string.settings_updates
+    SettingsPage.Language -> Res.string.settings_language
     SettingsPage.ImportSessions -> Res.string.settings_import
   }
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LemonadeTheme.spaces.spacing200)) {
@@ -340,8 +357,47 @@ private fun SettingsPageHeader(
   }
 }
 
+/**
+ * A setting that is on or off: its name and what it does beside a switch, the whole row toggling
+ * it, with an optional [leading] symbol, and [under] it whatever belongs to it, like a status line.
+ */
 @Composable
-private fun AppearancePage(
+private fun SettingSwitch(
+  title: String,
+  description: String,
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+  leading: (@Composable () -> Unit)? = null,
+  under: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(LemonadeTheme.spaces.spacing200), modifier = modifier) {
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(LemonadeTheme.spaces.spacing300),
+      modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+    ) {
+      leading?.invoke()
+      Column(verticalArrangement = Arrangement.spacedBy(LemonadeTheme.spaces.spacing50), modifier = Modifier.weight(1f)) {
+        LemonadeUi.Text(text = title, textStyle = LemonadeTheme.typography.bodySmallSemiBold)
+        LemonadeUi.Text(
+          text = description,
+          textStyle = LemonadeTheme.typography.bodyXSmallRegular,
+          color = LemonadeTheme.colors.content.contentSecondary,
+        )
+      }
+      LemonadeUi.Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = Modifier.padding(top = 2.dp),
+      )
+    }
+    under?.invoke(this)
+  }
+}
+
+/** Settings › General: the theme, animations, and a row into Language. */
+@Composable
+private fun GeneralPage(
   settings: SettingsModel,
   onEvent: (WorkspaceEvent) -> Unit,
 ) {
@@ -352,28 +408,79 @@ private fun AppearancePage(
     size = LemonadeSegmentedControlSize.Medium,
     modifier = Modifier.fillMaxWidth(),
   )
-  Row(
-    horizontalArrangement = Arrangement.spacedBy(LemonadeTheme.spaces.spacing300),
-    modifier = Modifier
-      .padding(top = LemonadeTheme.spaces.spacing100)
-      .toggleable(value = settings.animations, role = Role.Switch, onValueChange = { onEvent(WorkspaceEvent.SetAnimations(it)) }),
-  ) {
-    Column(verticalArrangement = Arrangement.spacedBy(LemonadeTheme.spaces.spacing50), modifier = Modifier.weight(1f)) {
-      LemonadeUi.Text(text = stringResource(Res.string.animations_title), textStyle = LemonadeTheme.typography.bodySmallSemiBold)
-      LemonadeUi.Text(
-        text = stringResource(Res.string.animations_description),
-        textStyle = LemonadeTheme.typography.bodyXSmallRegular,
-        color = LemonadeTheme.colors.content.contentSecondary,
-      )
-    }
-    LemonadeUi.Switch(
-      checked = settings.animations,
-      onCheckedChange = { onEvent(WorkspaceEvent.SetAnimations(it)) },
-      modifier = Modifier.padding(top = 2.dp),
-    )
-  }
+  SettingSwitch(
+    title = stringResource(Res.string.animations_title),
+    description = stringResource(Res.string.animations_description),
+    checked = settings.animations,
+    onCheckedChange = { onEvent(WorkspaceEvent.SetAnimations(it)) },
+    modifier = Modifier.padding(top = LemonadeTheme.spaces.spacing100),
+  )
+  LemonadeUi.HorizontalDivider()
+  SettingsRow(
+    icon = LemonadeIcons.Globe,
+    label = stringResource(Res.string.settings_language),
+    value = languageName(settings.language),
+    flag = settings.language.flag,
+    onClick = { onEvent(WorkspaceEvent.OpenSettingsPage(SettingsPage.Language)) },
+    modifier = Modifier.bleed(LemonadeTheme.spaces.spacing200),
+  )
 }
 
+/** Settings › Sessions: what the app does as sessions work, and a row into Import sessions. */
+@Composable
+private fun SessionsPage(
+  settings: SettingsModel,
+  onEvent: (WorkspaceEvent) -> Unit,
+) {
+  val colors = LemonadeTheme.colors
+  SettingSwitch(
+    title = stringResource(Res.string.keep_awake_title),
+    description = stringResource(Res.string.keep_awake_description),
+    checked = settings.keepAwake,
+    onCheckedChange = { onEvent(WorkspaceEvent.SetKeepAwake(it)) },
+  ) {
+    val active = settings.keepAwakeStatus.active
+    DotLabel(
+      text = settings.keepAwakeStatus.text.resolve(),
+      dotColor = if (active) colors.background.bgBrand else colors.background.bgNeutral,
+      textColor = if (active) colors.content.contentBrand else colors.content.contentSecondary,
+    )
+  }
+  LemonadeUi.HorizontalDivider()
+  SettingSwitch(
+    title = stringResource(Res.string.settings_sounds),
+    description = stringResource(Res.string.sounds_description),
+    checked = settings.statusSounds,
+    onCheckedChange = { onEvent(WorkspaceEvent.SetStatusSounds(it)) },
+  ) {
+    SoundPreview(status = SessionStatus.Idle, label = Res.string.sounds_finished, onPlay = { onEvent(WorkspaceEvent.PlayStatusSound(StatusSound.Finished)) })
+    SoundPreview(status = SessionStatus.NeedsInput, label = Res.string.sounds_needs_input, onPlay = { onEvent(WorkspaceEvent.PlayStatusSound(StatusSound.NeedsInput)) })
+  }
+  LemonadeUi.HorizontalDivider()
+  SettingsRow(
+    icon = LemonadeIcons.LogIn,
+    label = stringResource(Res.string.settings_import),
+    value = settings.imports.sourceNames,
+    onClick = { onEvent(WorkspaceEvent.OpenSettingsPage(SettingsPage.ImportSessions)) },
+    modifier = Modifier.bleed(LemonadeTheme.spaces.spacing200),
+  )
+}
+
+/** Settings › Terminal: how the terminal behaves. */
+@Composable
+private fun TerminalPage(
+  settings: SettingsModel,
+  onEvent: (WorkspaceEvent) -> Unit,
+) {
+  SettingSwitch(
+    title = stringResource(Res.string.copy_on_select_title),
+    description = stringResource(Res.string.copy_on_select_description),
+    checked = settings.copyOnSelect,
+    onCheckedChange = { onEvent(WorkspaceEvent.SetCopyOnSelect(it)) },
+  )
+}
+
+/** Settings › General › Language: each language in its own name, with its flag. */
 @Composable
 private fun LanguagePage(
   settings: SettingsModel,
@@ -417,88 +524,6 @@ private fun LanguagePage(
   }
 }
 
-@Composable
-private fun CopyOnSelectPage(
-  settings: SettingsModel,
-  onEvent: (WorkspaceEvent) -> Unit,
-) {
-  val colors = LemonadeTheme.colors
-  Row(
-    horizontalArrangement = Arrangement.spacedBy(LemonadeTheme.spaces.spacing300),
-    modifier = Modifier.toggleable(value = settings.copyOnSelect, role = Role.Switch, onValueChange = { onEvent(WorkspaceEvent.SetCopyOnSelect(it)) }),
-  ) {
-    LemonadeUi.Text(
-      text = stringResource(Res.string.copy_on_select_description),
-      textStyle = LemonadeTheme.typography.bodySmallRegular,
-      color = colors.content.contentSecondary,
-      modifier = Modifier.weight(1f),
-    )
-    LemonadeUi.Switch(
-      checked = settings.copyOnSelect,
-      onCheckedChange = { onEvent(WorkspaceEvent.SetCopyOnSelect(it)) },
-      modifier = Modifier.padding(top = 2.dp),
-    )
-  }
-}
-
-@Composable
-private fun KeepAwakePage(
-  settings: SettingsModel,
-  onEvent: (WorkspaceEvent) -> Unit,
-) {
-  val colors = LemonadeTheme.colors
-  Row(
-    horizontalArrangement = Arrangement.spacedBy(LemonadeTheme.spaces.spacing300),
-    modifier = Modifier.toggleable(value = settings.keepAwake, role = Role.Switch, onValueChange = { onEvent(WorkspaceEvent.SetKeepAwake(it)) }),
-  ) {
-    LemonadeUi.Text(
-      text = stringResource(Res.string.keep_awake_description),
-      textStyle = LemonadeTheme.typography.bodySmallRegular,
-      color = colors.content.contentSecondary,
-      modifier = Modifier.weight(1f),
-    )
-    LemonadeUi.Switch(
-      checked = settings.keepAwake,
-      onCheckedChange = { onEvent(WorkspaceEvent.SetKeepAwake(it)) },
-      modifier = Modifier.padding(top = 2.dp),
-    )
-  }
-  val active = settings.keepAwakeStatus.active
-  DotLabel(
-    text = settings.keepAwakeStatus.text.resolve(),
-    dotColor = if (active) colors.background.bgBrand else colors.background.bgNeutral,
-    textColor = if (active) colors.content.contentBrand else colors.content.contentSecondary,
-  )
-}
-
-@Composable
-private fun SoundsPage(
-  settings: SettingsModel,
-  onEvent: (WorkspaceEvent) -> Unit,
-) {
-  val colors = LemonadeTheme.colors
-  Row(
-    horizontalArrangement = Arrangement.spacedBy(LemonadeTheme.spaces.spacing300),
-    modifier = Modifier.toggleable(value = settings.statusSounds, role = Role.Switch, onValueChange = { onEvent(WorkspaceEvent.SetStatusSounds(it)) }),
-  ) {
-    LemonadeUi.Text(
-      text = stringResource(Res.string.sounds_description),
-      textStyle = LemonadeTheme.typography.bodySmallRegular,
-      color = colors.content.contentSecondary,
-      modifier = Modifier.weight(1f),
-    )
-    LemonadeUi.Switch(
-      checked = settings.statusSounds,
-      onCheckedChange = { onEvent(WorkspaceEvent.SetStatusSounds(it)) },
-      modifier = Modifier.padding(top = 2.dp),
-    )
-  }
-  Column(verticalArrangement = Arrangement.spacedBy(LemonadeTheme.spaces.spacing200)) {
-    SoundPreview(status = SessionStatus.Idle, label = Res.string.sounds_finished, onPlay = { onEvent(WorkspaceEvent.PlayStatusSound(StatusSound.Finished)) })
-    SoundPreview(status = SessionStatus.NeedsInput, label = Res.string.sounds_needs_input, onPlay = { onEvent(WorkspaceEvent.PlayStatusSound(StatusSound.NeedsInput)) })
-  }
-}
-
 /** One of the sounds, by the status it rings for, with a button to hear it. */
 @Composable
 private fun SoundPreview(
@@ -527,31 +552,21 @@ private fun PluginsPage(
 ) {
   val colors = LemonadeTheme.colors
   val mobile = settings.mobile
-  Row(
-    horizontalArrangement = Arrangement.spacedBy(LemonadeTheme.spaces.spacing300),
-    modifier = Modifier.toggleable(value = mobile.enabled, role = Role.Switch, onValueChange = { onEvent(WorkspaceEvent.SetMobilePlugin(it)) }),
-  ) {
-    LemonadeUi.SymbolContainer(
-      icon = LemonadeIcons.Smartphone,
-      contentDescription = "",
-      voice = SymbolContainerVoice.Neutral,
-      size = SymbolContainerSize.Small,
-      shape = SymbolContainerShape.Rounded,
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(LemonadeTheme.spaces.spacing50), modifier = Modifier.weight(1f)) {
-      LemonadeUi.Text(text = stringResource(Res.string.plugins_mobile), textStyle = LemonadeTheme.typography.bodySmallSemiBold)
-      LemonadeUi.Text(
-        text = stringResource(Res.string.plugins_mobile_description),
-        textStyle = LemonadeTheme.typography.bodyXSmallRegular,
-        color = colors.content.contentSecondary,
+  SettingSwitch(
+    title = stringResource(Res.string.plugins_mobile),
+    description = stringResource(Res.string.plugins_mobile_description),
+    checked = mobile.enabled,
+    onCheckedChange = { onEvent(WorkspaceEvent.SetMobilePlugin(it)) },
+    leading = {
+      LemonadeUi.SymbolContainer(
+        icon = LemonadeIcons.Smartphone,
+        contentDescription = "",
+        voice = SymbolContainerVoice.Neutral,
+        size = SymbolContainerSize.Small,
+        shape = SymbolContainerShape.Rounded,
       )
-    }
-    LemonadeUi.Switch(
-      checked = mobile.enabled,
-      onCheckedChange = { onEvent(WorkspaceEvent.SetMobilePlugin(it)) },
-      modifier = Modifier.padding(top = 2.dp),
-    )
-  }
+    },
+  )
   if (mobile.enabled) {
     mobile.status?.let { status ->
       DotLabel(text = status.resolve(), dotColor = colors.background.bgPositive, textColor = colors.content.contentPositive)

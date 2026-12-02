@@ -5,7 +5,6 @@
   <string name="sessions_collapse">Zbaliť relácie</string>
   <string name="sessions_expand">Rozbaliť relácie</string>
   <string name="settings_title">Nastavenia</string>
-  <string name="settings_appearance">Vzhľad</string>
   <string name="theme_dark">Tmavý</string>
   <string name="theme_light">Svetlý</string>
   <string name="theme_system">Systémový</string>
@@ -26,14 +25,24 @@
   </plurals>
   <string name="keep_awake_idle">Zapnuté · žiadna relácia nepracuje, spánok je povolený</string>
 
+  <!-- The settings list: its groups, and how many of a group's switches are on. -->
+  <string name="settings_general">Všeobecné</string>
+  <string name="settings_sessions">Relácie</string>
+  <string name="settings_terminal">Terminál</string>
+  <plurals name="settings_switches_on">
+    <item quantity="one">%1$d zapnuté</item>
+    <item quantity="few">%1$d zapnuté</item>
+    <item quantity="many">%1$d zapnutých</item>
+    <item quantity="other">%1$d zapnutých</item>
+  </plurals>
+  <string name="settings_all_off">Všetko vypnuté</string>
   <string name="settings_back">Späť</string>
   <string name="settings_language">Jazyk</string>
   <string name="settings_plugins">Doplnky</string>
   <string name="settings_updates">Aktualizácie</string>
-  <string name="value_on">Zapnuté</string>
   <string name="value_off">Vypnuté</string>
 
-  <!-- Settings › Language. Each language's own name is shown as is; these are the names in this language. -->
+  <!-- Settings › General › Language. Each language's own name is shown as is; these are the names in this language. -->
   <string name="language_match_system">Podľa systému</string>
   <string name="language_english">Angličtina</string>
   <string name="language_german">Nemčina</string>
@@ -42,7 +51,7 @@
   <string name="language_portuguese">Portugalčina</string>
   <string name="language_slovak">Slovenčina</string>
 
-  <!-- Settings › Sounds. Play uses preview_play. -->
+  <!-- Settings › Sessions › Sounds. Play uses preview_play. -->
   <string name="settings_sounds">Zvuky</string>
   <string name="sounds_description">Zazvoní raz, keď agent v niektorej relácii dokončí prácu, a dvakrát, keď na vás čaká.</string>
   <string name="sounds_finished">Agent dokončil prácu</string>

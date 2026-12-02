@@ -5,7 +5,6 @@
   <string name="sessions_collapse">Réduire les sessions</string>
   <string name="sessions_expand">Développer les sessions</string>
   <string name="settings_title">Paramètres</string>
-  <string name="settings_appearance">Apparence</string>
   <string name="theme_dark">Sombre</string>
   <string name="theme_light">Clair</string>
   <string name="theme_system">Système</string>
@@ -25,14 +24,23 @@
   </plurals>
   <string name="keep_awake_idle">Activé · aucune session en cours, veille autorisée</string>
 
+  <!-- The settings list: its groups, and how many of a group's switches are on. -->
+  <string name="settings_general">Général</string>
+  <string name="settings_sessions">Sessions</string>
+  <string name="settings_terminal">Terminal</string>
+  <plurals name="settings_switches_on">
+    <item quantity="one">%1$d activé</item>
+    <item quantity="many">%1$d activés</item>
+    <item quantity="other">%1$d activés</item>
+  </plurals>
+  <string name="settings_all_off">Tout désactivé</string>
   <string name="settings_back">Retour</string>
   <string name="settings_language">Langue</string>
   <string name="settings_plugins">Extensions</string>
   <string name="settings_updates">Mises à jour</string>
-  <string name="value_on">Activé</string>
   <string name="value_off">Désactivé</string>
 
-  <!-- Settings › Language. Each language's own name is shown as is; these are the names in this language. -->
+  <!-- Settings › General › Language. Each language's own name is shown as is; these are the names in this language. -->
   <string name="language_match_system">Langue du système</string>
   <string name="language_english">Anglais</string>
   <string name="language_german">Allemand</string>
@@ -41,7 +49,7 @@
   <string name="language_portuguese">Portugais</string>
   <string name="language_slovak">Slovaque</string>
 
-  <!-- Settings › Sounds. Play uses preview_play. -->
+  <!-- Settings › Sessions › Sounds. Play uses preview_play. -->
   <string name="settings_sounds">Sons</string>
   <string name="sounds_description">Joue un tintement quand l’agent d’une session a terminé, et un double tintement quand il vous attend.</string>
   <string name="sounds_finished">Agent terminé</string>

@@ -77,7 +77,7 @@ public object LemonadeCodeTheme {
       )
     }
 
-  /** Whether things open, close and move with motion: Settings › Appearance › Animations. */
+  /** Whether things open, close and move with motion: Settings › General › Animations. */
   public val animations: Boolean
     @Composable
     @ReadOnlyComposable

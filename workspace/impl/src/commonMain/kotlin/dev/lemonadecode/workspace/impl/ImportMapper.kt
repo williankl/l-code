@@ -23,7 +23,7 @@ import dev.lemonadecode.workspace.uimodel.ImportRowModel
 import dev.lemonadecode.workspace.uimodel.ImportSessionsModel
 import dev.lemonadecode.workspace.uimodel.ImportSourceModel
 
-/** Settings › Import sessions, from what the tools have and what's ticked. */
+/** Settings › Sessions › Import sessions, from what the tools have and what's ticked. */
 internal object ImportMapper {
   fun model(sourceNames: List<String>, state: ImportViewState?, home: String): ImportSessionsModel {
     val names = sourceNames.joinToString(", ")

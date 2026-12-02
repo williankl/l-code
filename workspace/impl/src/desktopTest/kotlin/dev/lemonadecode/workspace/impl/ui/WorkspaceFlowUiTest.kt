@@ -116,6 +116,9 @@ class WorkspaceFlowUiTest {
 
   private fun DesktopComposeUiTest.waitFor(matcher: androidx.compose.ui.test.SemanticsMatcher) = waitUntil(timeoutMillis = 5_000) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
 
+  /** Waits until nothing matches [matcher]: a page that slid away is gone, not still fading. */
+  private fun DesktopComposeUiTest.waitForGone(matcher: androidx.compose.ui.test.SemanticsMatcher) = waitUntil(timeoutMillis = 5_000) { onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
+
   @Test
   fun `the empty workspace opens a terminal at home`() = flow {
     onNodeWithText("No sessions yet").assertExists()
@@ -166,15 +169,21 @@ class WorkspaceFlowUiTest {
     withRepository()
     flow {
       onNodeWithContentDescription("Settings").performClick()
-      waitFor(hasText("Appearance"))
-      onNodeWithText("Appearance").performClick()
+      waitFor(hasText("General"))
+      onNodeWithText("General").performClick()
       waitFor(hasText("Light"))
       onNodeWithText("Light").performClick()
+      // Language is a page inside General: Back steps out of it one level at a time.
+      onNodeWithText("Language").performClick()
+      waitFor(hasText("Deutsch"))
       onNodeWithContentDescription("Back").performClick()
+      waitForGone(hasText("Deutsch"))
+      onNodeWithText("Animations").assertExists()
+      onNodeWithContentDescription("Back").performClick()
+      waitForGone(hasText("Animations"))
+      onNode(hasText("Sessions") and hasText("1 on")).performClick()
       waitFor(hasText("Keep awake while sessions work"))
-      onNodeWithText("Keep awake while sessions work").performClick()
-      waitFor(isToggleable())
-      onNode(isToggleable()).performClick()
+      onNode(isToggleable() and hasText("Keep awake while sessions work")).performClick()
       waitUntil(timeoutMillis = 5_000) { settings.settings.value.keepAwake }
       assertEquals(ThemePreference.Light, settings.settings.value.theme)
     }
@@ -185,16 +194,16 @@ class WorkspaceFlowUiTest {
     withRepository()
     flow {
       onNodeWithContentDescription("Settings").performClick()
-      waitFor(hasText("Sounds") and hasText("On"))
-      onNodeWithText("Sounds").performClick()
+      waitFor(hasText("Sessions") and hasText("1 on"))
+      onNode(hasText("Sessions") and hasText("1 on")).performClick()
       waitFor(hasText("Agent needs input"))
       onAllNodesWithText("Play")[1].performClick()
       waitUntil(timeoutMillis = 5_000) { sounds.played == listOf(Chime.DoubleDing) }
 
-      onNode(isToggleable()).performClick()
+      onNode(isToggleable() and hasText("Sounds")).performClick()
       waitUntil(timeoutMillis = 5_000) { !settings.settings.value.statusSounds }
       onNodeWithContentDescription("Back").performClick()
-      waitFor(hasText("Sounds") and hasText("Off"))
+      waitFor(hasText("Sessions") and hasText("All off"))
     }
   }
 

@@ -97,7 +97,7 @@ internal data class WorkspaceViewState(
   val restoring: Set<SessionId> = emptySet(),
   /** A session's row picked up in the tree, while it's dragged. */
   val sessionDrag: SessionDrag? = null,
-  /** Settings › Import sessions, since it last opened. */
+  /** Settings › Sessions › Import sessions, since it last opened. */
   val imports: ImportViewState? = null,
   val error: LemonadeCodeString? = null,
   val toast: LemonadeCodeString? = null,
@@ -117,7 +117,7 @@ internal data class PreviewLoad(
   val error: LemonadeCodeString? = null,
 )
 
-/** What Settings › Import sessions found and what is ticked in it. */
+/** What Settings › Sessions › Import sessions found and what is ticked in it. */
 internal data class ImportViewState(
   /** What each tool has; null while still looking. */
   val scans: List<SourceScan>? = null,

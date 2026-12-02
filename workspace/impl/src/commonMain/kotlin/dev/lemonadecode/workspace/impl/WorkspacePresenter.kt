@@ -674,7 +674,8 @@ public class WorkspacePresenter internal constructor(
             update { it.copy(settingsOpen = true, settingsPage = event.page) }
             if (event.page == SettingsPage.ImportSessions) scanImports()
           }
-          WorkspaceEvent.SettingsBack -> update { if (it.settingsPage != SettingsPage.List) it.copy(settingsPage = SettingsPage.List) else it.copy(settingsOpen = false) }
+          // One step at a time: Language to General, General to the list, the list closes.
+          WorkspaceEvent.SettingsBack -> update { state -> state.settingsPage.parent?.let { state.copy(settingsPage = it) } ?: state.copy(settingsOpen = false) }
           is WorkspaceEvent.SetTheme -> scope.launch { settingsService.update { it.copy(theme = event.theme.toPreference()) } }
           is WorkspaceEvent.SetLanguage -> scope.launch { settingsService.update { it.copy(language = event.language.toDomain()) } }
           is WorkspaceEvent.SetKeepAwake -> scope.launch { settingsService.update { it.copy(keepAwake = event.enabled) } }

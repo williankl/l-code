@@ -5,7 +5,6 @@
   <string name="sessions_collapse">Collapse sessions</string>
   <string name="sessions_expand">Expand sessions</string>
   <string name="settings_title">Settings</string>
-  <string name="settings_appearance">Appearance</string>
   <string name="theme_dark">Dark</string>
   <string name="theme_light">Light</string>
   <string name="theme_system">System</string>
@@ -24,14 +23,22 @@
   </plurals>
   <string name="keep_awake_idle">On · no sessions working, sleep allowed</string>
 
+  <!-- The settings list: its groups, and how many of a group's switches are on. -->
+  <string name="settings_general">General</string>
+  <string name="settings_sessions">Sessions</string>
+  <string name="settings_terminal">Terminal</string>
+  <plurals name="settings_switches_on">
+    <item quantity="one">%1$d on</item>
+    <item quantity="other">%1$d on</item>
+  </plurals>
+  <string name="settings_all_off">All off</string>
   <string name="settings_back">Back</string>
   <string name="settings_language">Language</string>
   <string name="settings_plugins">Plugins</string>
   <string name="settings_updates">Updates</string>
-  <string name="value_on">On</string>
   <string name="value_off">Off</string>
 
-  <!-- Settings › Language. Each language's own name is shown as is; these are the names in this language. -->
+  <!-- Settings › General › Language. Each language's own name is shown as is; these are the names in this language. -->
   <string name="language_match_system">Match system</string>
   <string name="language_english">English</string>
   <string name="language_german">German</string>
@@ -40,7 +47,7 @@
   <string name="language_portuguese">Portuguese</string>
   <string name="language_slovak">Slovak</string>
 
-  <!-- Settings › Sounds. Play uses preview_play. -->
+  <!-- Settings › Sessions › Sounds. Play uses preview_play. -->
   <string name="settings_sounds">Sounds</string>
   <string name="sounds_description">Plays a ding when an agent in any session finishes, and a double ding when one needs your input.</string>
   <string name="sounds_finished">Agent finished</string>

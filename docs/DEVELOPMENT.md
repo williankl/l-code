@@ -73,7 +73,7 @@ The images in [`docs/images`](images) come from these renders, resized and frame
 All interface text is in `workspace/uimodel/src/commonMain/composeResources/`: `values/strings.xml`
 for English, and `values-de`, `values-es`, `values-fr`, `values-pt` and `values-sk` for German,
 Spanish, French, Portuguese and Slovak. To add a language, add a `values-<language>` folder and the
-language to `AppLanguage` and `LanguageOption`, so Settings › Language offers it; `TranslationsTest`
+language to `AppLanguage` and `LanguageOption`, so Settings › General › Language offers it; `TranslationsTest`
 fails until it has every string, with the same `%1$s`-style values as the English. Plurals take the
 forms the language needs, like Slovak's `one`, `few` and `other`.
 

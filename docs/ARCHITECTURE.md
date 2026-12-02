@@ -119,7 +119,7 @@ All copy lives in `workspace/uimodel/src/commonMain/composeResources/values*/str
 English, German, Spanish, French, Portuguese and Slovak. Presenters put `LemonadeCodeString`s in the
 Model (`Res.string.x.asLemonadeCodeString(args)`), and composables call `resolve()` or
 `stringResource`. The language follows the system locale unless one is picked in Settings ›
-Language; `ProvideAppLanguage` sets the default locale and draws everything below it again, so the
+General › Language; `ProvideAppLanguage` sets the default locale and draws everything below it again, so the
 change shows at once. `TranslationsTest` checks that every language has every string and plural,
 with the same values filled in.
 

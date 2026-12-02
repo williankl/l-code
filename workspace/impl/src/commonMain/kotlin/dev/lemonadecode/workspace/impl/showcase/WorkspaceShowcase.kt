@@ -102,7 +102,7 @@ public enum class WorkspaceShowcase(
   SessionTree("2a", "Tree with lineage rails", "bench-redis, four levels down. The path to it is lit in brand lime."),
   ChoosingWorktree("3a·tree", "Choosing a worktree", "The new sub-session panel suggests a branch to keep or type over, and previews its folder before anything is created."),
   AfterCreatingBoth("3b·tree", "After creating both kinds", "sub-1 shares the folder; generating-bugs runs in its own worktree on its own branch, and takes the worktree’s name."),
-  SettingsOpen("4a", "Settings open, an agent working", "Settings is a short list; every item opens its own page. The top bar tag shows keep awake is holding the machine up."),
+  SettingsOpen("4a", "Settings › Sessions, an agent working", "Keep awake is on and holding the machine up while the agent works, and the top bar tag says so."),
   LightKeepAwake("4b", "Light theme, keep awake on", "The same diff review in the light palette."),
   MultiLineComment("5a", "A range comment posted, another range selected", "rateLimit.ts:24–26 has a range comment; 28–32 is selected with the composer open."),
   SessionMenu("6a", "Menu on lua-script", "Right-click a session: the menu names it and its folder, and the row holds a ring."),
@@ -440,7 +440,7 @@ private fun sceneFor(showcase: WorkspaceShowcase): Scene = when (showcase) {
   )
   WorkspaceShowcase.AfterCreatingBoth -> bothKindsScene()
   WorkspaceShowcase.SettingsOpen -> sentScene(AppSettings(keepAwake = true)).let { scene ->
-    scene.copy(input = scene.input.copy(view = scene.input.view.copy(settingsOpen = true)))
+    scene.copy(input = scene.input.copy(view = scene.input.view.copy(settingsOpen = true, settingsPage = SettingsPage.Sessions)))
   }
   WorkspaceShowcase.LightKeepAwake -> diffScene(AppSettings(sidebarExpanded = false, keepAwake = true, theme = ThemePreference.Light))
   WorkspaceShowcase.MultiLineComment -> scene(

@@ -43,13 +43,20 @@ quits, or you suspend it, the session is wherever your shell is again.
 | 🟡 **working** | The agent (or one of its background agents) is busy. |
 | 🔵 **needs input** | Something is waiting for you: a permission, a question or an error. |
 | ⚪ **idle** | Done, and waiting for your next message. |
+| ◌ **exited** | The shell itself has ended: you typed `exit`, pressed Ctrl-D, or it crashed. Its dot is fainter than idle's. |
 
-A plain shell shows no status. Under each name you'll see what's running and where, for example
-`claude · feat/rate-limit`, or the folder when you're outside a git repository.
+A plain shell shows no status, until it exits. Under each name you'll see what's running and where,
+for example `claude · feat/rate-limit`, or the folder when you're outside a git repository.
+
+An exited session stays in the list until you close it, and comes back in a fresh shell the next
+time the app opens. Turn on [Settings › Sessions › Close exited sessions](#settings) and it closes by
+itself instead, with a toast naming it. A session with sub-sessions still open under it stays
+exited until they're gone, so typing `exit` in a parent never ends what runs under it, and one that
+would leave a worktree unused [asks first](#closing-a-worktrees-session).
 
 **Hear it, too.** When an agent finishes, Lemonade Code plays a soft ding, and when one needs your
 input, a double ding, whichever session it's in. You can turn this off in
-[Settings › Sounds](#settings).
+[Settings › Sessions › Sounds](#settings).
 
 **Make room.** Drag the sidebar's edge to resize it; the width is remembered. Collapse it to a slim
 rail of initials with the button at the top left. On a narrow window the sessions slide in as a
@@ -81,7 +88,8 @@ order is kept, like everything else, the next time the app opens.
 sub-session from it, [archive it](#archiving-sessions) or close it. Middle-click closes it too. **⌘W**
 closes the selected session and its sub-sessions. If that would leave a git worktree with no session
 in it, you're asked first whether to delete the worktree too (see
-[Closing a worktree's session](#closing-a-worktrees-session)).
+[Closing a worktree's session](#closing-a-worktrees-session)). When the selected session closes, its
+parent is selected, else the next session at its level, else the one before, as when archiving.
 
 <img src="images/session-menu.png" width="100%" alt="The right-click menu of a session, naming it and its folder">
 
@@ -96,8 +104,8 @@ programs and coding agents.
   the selection.
 - **Copy, paste and select all** with ⌘C, ⌘V and ⌘A on macOS, or Ctrl+Shift+C, Ctrl+Shift+V and
   Ctrl+Shift+A on Windows and Linux.
-- **Copy as you select.** With [Settings › Copy on select](#settings) on, a selection you make with
-  the mouse is copied as soon as you finish it, whether you drag, Shift-click to extend it,
+- **Copy as you select.** With [Settings › Terminal › Copy on select](#settings) on, a selection you
+  make with the mouse is copied as soon as you finish it, whether you drag, Shift-click to extend it,
   double-click or triple-click. It's copied without the indentation its lines share, so text from an
   agent's indented reply pastes flush left, even when you start dragging at the first letter of a
   line rather than in the space before it. ⌘C (Ctrl+Shift+C) leaves the indentation out too while
@@ -214,9 +222,10 @@ Before anything is created, the panel shows you the exact name, folder and branc
 ### Closing a worktree's session
 
 When you close a session (right-click › **Close session**, a middle click or **⌘W**) and that would
-leave a git worktree with no session in it, Lemonade Code asks before anything closes. That covers a
-worktree you made for a sub-session and one an agent made for itself, like Claude Code entering a
-worktree, and the worktrees of the sub-sessions that close with it. Only a worktree a session runs in
+leave a git worktree with no session in it, Lemonade Code asks before anything closes. So does a
+session that closes by itself once its shell exits, with [Close exited sessions](#settings) on. That
+covers a worktree you made for a sub-session and one an agent made for itself, like Claude Code
+entering a worktree, and the worktrees of the sub-sessions that close with it. Only a worktree a session runs in
 counts: one its Claude Code merely `cd`'d into may be someone else's, and is never offered. A
 repository's main checkout is never offered either, and neither is a worktree another open session is
 still in, or where any Claude Code running in it is working or was started, even one you suspended
@@ -229,8 +238,9 @@ uncommitted changes or new files says so: they're lost if you delete it.
 |---|---|
 | **Close and delete worktree** | Closes the session, then deletes the worktree's folder with `git worktree remove`. The branch stays. |
 | **Close, keep worktree** | Closes the session and leaves the folder as it is. |
-| **Cancel** or **Esc** | Nothing closes. |
+| **Cancel** or **Esc** | Nothing closes. A session that was closing by itself stays exited, and isn't asked about again. |
 
+When two exited sessions would each leave a worktree unused, they're asked about one at a time.
 Closing a session that isn't in a worktree works as before, with no question.
 
 <img src="images/close-worktree.png" width="100%" alt="Closing generating-bugs asks whether to delete its worktree too, warning that it has uncommitted changes and saying its branch stays">
@@ -377,28 +387,44 @@ Lemonade Code finds them on your `PATH`, in the Android SDK and in Homebrew's fo
 
 ## Settings
 
-The gear at the top right opens settings: a short list where every item shows its value. Open one to
-change it on its own page; the back arrow or Esc returns to the list.
+The gear at the top right opens settings: a short list of five groups, each showing its value.
+General shows the theme and language, Sessions and Terminal how many of their switches are on. Open
+one to change it on its own page; Language and Import sessions are a page further in. The back arrow
+or Esc goes back one step at a time, then closes settings.
 
-<img src="images/settings.png" width="100%" alt="The settings list: Appearance, Language, Copy on select, Keep awake, Sounds, Plugins, Updates and Import sessions">
+<img src="images/settings.png" width="100%" alt="The settings list: General, Sessions, Terminal, Plugins and Updates, each with its value">
 
-- **Appearance:** Dark, Light, or follow the System. The window's title bar follows it on macOS and
-  Windows. **Animations** is on by default: menus and panels open with a short fade, the sidebar
-  glides to the rail, new sessions ease into the list, a session you drag glides into its new place
-  and opened files push the diff along. Turn it off and every change happens at once.
+**General**
+
+- **Theme:** Dark, Light, or follow the System. The window's title bar follows it on macOS and
+  Windows.
+- **Animations:** on by default. Menus and panels open with a short fade, the sidebar glides to the
+  rail, new sessions ease into the list, a session you drag glides into its new place and opened
+  files push the diff along. Turn it off and every change happens at once.
 - **Language:** English, Deutsch, Español, Français, Português or Slovenčina, or match the computer's
   own. The whole app changes at once.
-- **Copy on select:** a selection you make with the mouse in [the terminal](#the-terminal) is
-  copied as soon as you finish it, without the indentation its lines share. Off from the start.
-  Only the terminal does this, not the diff or the device logs.
+
+**Sessions**
+
+- **Close exited sessions:** a session whose shell exits closes by itself, and a toast names it.
+  Off from the start. One with sub-sessions open under it waits until they're gone, and one that
+  would leave a git worktree unused [asks first](#closing-a-worktrees-session), as closing it by
+  hand does. Sessions already exited when you turn it on close too.
 - **Keep awake while sessions work:** while any session is working, your computer won't go to
   sleep and the screen won't dim or lock. Once nothing is working, both behave as usual again. While
   it's holding the computer awake, a tag in the top bar says so.
 - **Sounds:** a ding when an agent in any session finishes, and a double ding when one needs your
   input. On from the start. **Play** lets you hear each one, even while they're off.
-- **Plugins:** turns on [Devices](#devices).
-- **Updates:** the version you have, and the newer one when it's out.
 - **Import sessions:** brings sessions over from [herdr](#bring-sessions-from-herdr).
+
+**Terminal**
+
+- **Copy on select:** a selection you make with the mouse in [the terminal](#the-terminal) is
+  copied as soon as you finish it, without the indentation its lines share. Off from the start.
+  Only the terminal does this, not the diff or the device logs.
+
+**Plugins** turns on [Devices](#devices), and **Updates** shows the version you have, and the newer
+one when it's out.
 
 <img src="images/light-diff.png" width="100%" alt="The diff review in the light theme, with the Keeping awake tag in the top bar">
 
@@ -434,7 +460,7 @@ them until you restore them.
 
 ## Bring sessions from herdr
 
-Moving over from [herdr](https://herdr.dev)? **Settings › Import sessions** lists the workspaces
+Moving over from [herdr](https://herdr.dev)? **Settings › Sessions › Import sessions** lists the workspaces
 herdr has, each with its name and folder. Tick the ones you want and press **Import**.
 
 Each one becomes a Lemonade Code session the way a saved session comes back after a restart:
@@ -453,7 +479,7 @@ a conversation isn't open in both. A saved herdr layout Lemonade Code can't read
 newer herdr, is left out, and the page says so. herdr is the first tool Lemonade Code imports from; the page lists
 each tool on its own.
 
-<img src="images/import-sessions.png" width="100%" alt="Settings › Import sessions listing herdr's workspaces, a worktree nested under its repository, one already imported and one whose folder is gone">
+<img src="images/import-sessions.png" width="100%" alt="Settings › Sessions › Import sessions listing herdr's workspaces, a worktree nested under its repository, one already imported and one whose folder is gone">
 
 ---
 

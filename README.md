@@ -182,7 +182,7 @@ macOS and Windows even the window's title bar follows along.
 
 <table>
 <tr>
-<td width="33%" valign="top"><img src="docs/images/touch-keep-awake.png" alt="The settings list with Keep awake on, and the Keeping awake tag in the top bar"><br><b>Keep awake</b><br><sub>Your computer won't sleep or lock while an agent is working.</sub></td>
+<td width="33%" valign="top"><img src="docs/images/touch-keep-awake.png" alt="Settings › Sessions with Keep awake on, and the Keeping awake tag in the top bar"><br><b>Keep awake</b><br><sub>Your computer won't sleep or lock while an agent is working.</sub></td>
 <td width="33%" valign="top"><img src="docs/images/touch-session-menu.png" alt="The right-click menu of a session"><br><b>Right-click menu</b><br><sub>Rename a session, copy its folder, move it, branch off from it, archive it or close it.</sub></td>
 <td width="33%" valign="top"><img src="docs/images/touch-update.png" alt="Settings › Updates offering a new version"><br><b>Updates itself</b><br><sub>Update from Settings, and your sessions come right back.</sub></td>
 </tr>
@@ -192,7 +192,7 @@ macOS and Windows even the window's title bar follows along.
 <td width="33%" valign="top"><img src="docs/images/touch-worktree.png" alt="The worktree folder and branch shown before creating them"><br><b>No surprises</b><br><sub>See the folder and branch a worktree will get before it exists.</sub></td>
 </tr>
 <tr>
-<td width="33%" valign="top"><img src="docs/images/touch-sounds.png" alt="Settings › Sounds, switched on, with a Play button for each ding"><br><b>Dings, your way</b><br><sub>Press Play to hear each one, or switch them off.</sub></td>
+<td width="33%" valign="top"><img src="docs/images/touch-sounds.png" alt="Settings › Sessions with Sounds switched on, and a Play button for each ding"><br><b>Dings, your way</b><br><sub>Press Play to hear each one, or switch them off.</sub></td>
 <td width="33%" valign="top"><img src="docs/images/touch-branch.png" alt="The branch picker in the diff, listing main, develop, release/2.4, a feature branch and HEAD"><br><b>Any branch</b><br><sub>Compare with any branch, or just what isn't committed yet.</sub></td>
 <td width="33%" valign="top"><img src="docs/images/touch-language.png" alt="The language page in German, listing all six languages with their flags"><br><b>Speaks your language</b><br><sub>English, German, Spanish, French, Portuguese and Slovak.</sub></td>
 </tr>
@@ -206,8 +206,8 @@ And a few more:
   that way.
 - 🗃️ **Archive, don't close.** Put a session away with its sub-sessions and bring it back later, right
   where it was, conversation and all.
-- 🧳 **Coming from herdr?** Settings › Import sessions brings its sessions over, worktrees nested
-  and Claude Code conversations resumed. herdr keeps its own.
+- 🧳 **Coming from herdr?** Settings › Sessions › Import sessions brings its sessions over,
+  worktrees nested and Claude Code conversations resumed. herdr keeps its own.
 - 🔗 **Clickable links.** Ctrl-click (or ⌘-click) any web address in the terminal to open it.
 - ⌨️ **Every keyboard works.** Accents, dead keys and input methods type just like anywhere else.
 - 📋 **Paths to go.** Select a file's path right in the diff, or copy it with one click.

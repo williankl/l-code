@@ -9,7 +9,11 @@ import java.util.concurrent.TimeUnit
  * built on it, must agree with.
  */
 internal object ProcessReaderOracles {
-  /** `ProcessDirectory.of` as it was on macOS. */
+  /**
+   * `ProcessDirectory.of` as it was on macOS, with whatever locale this process has. A measure only
+   * for a folder whose name `lsof` prints as it is, in printable ASCII with no backslash: any other it
+   * may write escaped, which is no path, and the folder itself is the measure then.
+   */
   fun directoryOf(pid: Long): String? = runCatching { fromLsof(pid) }.getOrNull()
 
   /** `ForegroundProcess.groupOf` as it was on macOS. */

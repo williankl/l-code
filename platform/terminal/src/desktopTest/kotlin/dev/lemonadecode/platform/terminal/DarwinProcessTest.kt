@@ -5,6 +5,7 @@ import dev.lemonadecode.platform.terminal.DarwinProcess.DirectoryRead
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -21,7 +22,10 @@ import kotlin.test.assertTrue
 
 /**
  * The kernel read the way `ps` and `lsof` read it, against `ps` and `lsof` themselves
- * ([ProcessReaderOracles]), on live processes. macOS only: elsewhere [DarwinProcess] isn't used.
+ * ([ProcessReaderOracles]), on live processes. For a folder, `lsof` is the measure only where it
+ * prints the name as it is, in printable ASCII with no backslash; for any other name, the folder made
+ * is. macOS only: elsewhere [DarwinProcess] isn't used, though its reading of a path's bytes is
+ * checked everywhere.
  */
 class DarwinProcessTest {
   private val mac = System.getProperty("os.name").orEmpty().startsWith("Mac")
@@ -81,15 +85,103 @@ class DarwinProcessTest {
   }
 
   @Test
-  fun `a folder lsof would print escaped is left to lsof`() {
+  fun `a folder whose name lsof would print escaped is named by the kernel, as it is`() {
     if (!mac) return
-    val names = listOf("café ünï", "日本語", "lemon 🍋", "new\nline", "tab\tstop", "back\\slash", "bell\u0007", "del\u007f")
+    val names = listOf("café ünï", "código", "日本語", "lemon 🍋", "new\nline", "tab\tstop", "back\\slash", "bell\u0007", "del\u007f")
     for (name in names) {
       val folder = File(root, name).apply { mkdirs() }
-      val reads = folderReads(sleeper(folder))
-      assertEquals(DirectoryRead.AskLsof, reads.kernel, "the kernel leaves [$name] to lsof")
-      assertEquals(reads.lsof, reads.reader, "the reader in [$name]")
-      assertNotNull(reads.lsof, "lsof names [$name]")
+      val pid = sleeper(folder)
+      assertEquals(DirectoryRead.Folder(folder.path), DarwinProcess.currentDirectory(pid), "the kernel in [$name]")
+      assertEquals(folder.path, ProcessDirectory.of(pid), "the reader in [$name]")
+    }
+  }
+
+  @Test
+  fun `lsof started with the installed app's environment names an accented folder whole`() {
+    if (!mac) return
+    // What matters of the installed app's environment: a PATH, and no LANG or LC_* among the rest of
+    // it (HOME, USER, TMPDIR and so on), in which `lsof` writes each byte past ASCII as `\xNN`.
+    val installed = mapOf("PATH" to "/usr/bin:/bin:/usr/sbin:/sbin")
+    // And an app started from a shell set to C, whose locale the one given to `lsof` must win over.
+    val c = installed + mapOf("LC_ALL" to "C", "LANG" to "C", "LC_CTYPE" to "C")
+    for (name in listOf("código", "café ünï", "日本語", "lemon 🍋")) {
+      val folder = File(root, name).apply { mkdirs() }
+      val pid = sleeper(folder)
+      assertEquals(folder.path, ProcessDirectory.fromLsof(pid, installed), "lsof in [$name]")
+      assertEquals(folder.path, ProcessDirectory.fromLsof(pid, c), "lsof in [$name], from C")
+    }
+  }
+
+  @Test
+  fun `a path is read from the kernel's bytes as UTF-8, and only when it is UTF-8`() {
+    fun path(vararg parts: Any): ByteArray = parts.flatMap { part ->
+      when (part) {
+        is String -> part.toByteArray(Charsets.UTF_8).toList()
+        is Int -> listOf(part.toByte())
+        else -> error(part)
+      }
+    }.toByteArray()
+    // What follows the NUL is whatever was in the buffer before, and isn't read.
+    val names = listOf("/", "/Users/x/plain", "/Users/x/código", "/café ünï", "/日本語", "/lemon 🍋", "/new\nline", "/tab\tstop", "/back\\slash", "/bell\u0007", "/del\u007f", "/caret^G")
+    for (name in names) {
+      assertEquals<DirectoryRead>(DirectoryRead.Folder(name), DarwinProcess.folderIn(path(name, 0, "/after", 0xff)), "[$name]")
+    }
+    val notUtf8 = mapOf(
+      "a lone 0xFF" to path("/a", 0xff, "b", 0),
+      "a sequence cut short at the end" to path("/c", 0xc3, 0),
+      "a three-byte sequence cut short" to path("/", 0xe6, 0x97, 0),
+      "an overlong slash" to path("/a", 0xc0, 0xaf, 0),
+      "an overlong three-byte slash" to path("/a", 0xe0, 0x80, 0xaf, 0),
+      "a lone surrogate" to path("/a", 0xed, 0xa0, 0x80, 0),
+      "a continuation byte alone" to path("/a", 0x80, 0),
+    )
+    for ((what, bytes) in notUtf8) assertEquals<DirectoryRead>(DirectoryRead.NotUtf8, DarwinProcess.folderIn(bytes), what)
+    val unread = mapOf(
+      "no NUL" to path("/Users/x/plain"),
+      "nothing" to ByteArray(0),
+      "an empty path" to path(0, "/after", 0),
+      "a path not starting at /" to path("Users/x", 0),
+      "one not UTF-8 nor starting at /" to path("x", 0xff, 0),
+    )
+    for ((what, bytes) in unread) assertEquals<DirectoryRead>(DirectoryRead.AskLsof, DarwinProcess.folderIn(bytes), what)
+  }
+
+  @Test
+  fun `lsof is asked only when the kernel can't say, and never for a path that isn't UTF-8`() {
+    val asked = mutableListOf<DirectoryRead>()
+    fun folderOf(read: DirectoryRead) = ProcessDirectory.folderOf(read) {
+      asked += read
+      "/escaped/c\\xc3\\xb3digo"
+    }
+    assertEquals("/Users/x/código", folderOf(DirectoryRead.Folder("/Users/x/código")), "a folder")
+    assertNull(folderOf(DirectoryRead.NoProcess), "no process")
+    assertNull(folderOf(DirectoryRead.NotUtf8), "a path that isn't UTF-8")
+    assertEquals(emptyList(), asked, "lsof asked")
+    assertEquals("/escaped/c\\xc3\\xb3digo", folderOf(DirectoryRead.AskLsof))
+    assertEquals(listOf<DirectoryRead>(DirectoryRead.AskLsof), asked, "lsof asked")
+  }
+
+  @Test
+  fun `a session whose shell enters an accented folder is in that folder`() = runBlocking<Unit> {
+    if (!mac) return@runBlocking
+    val folder = File(root, "código").apply { mkdirs() }
+    val launch = TerminalLaunch(command = listOf("/bin/sh"), workingDirectory = root.path, environment = mapOf("PS1" to "$ "))
+    TerminalSession(launch).use { session ->
+      withTimeout(5_000) {
+        while (session.foreground().directory != root.path) delay(20)
+      }
+      // The shell makes the name from its UTF-8 bytes, so neither the terminal's typing nor this
+      // JVM's locale can change it on the way: `ó` is 0xC3 0xB3.
+      session.send("cd \"\$(printf 'c\\303\\263digo')\"\r")
+      var directory = session.foreground().directory
+      withTimeoutOrNull(5_000) {
+        while (directory != folder.path) {
+          delay(20)
+          directory = session.foreground().directory
+        }
+      }
+      assertEquals(folder.path, directory)
+      assertTrue(File(checkNotNull(directory)).isDirectory)
     }
   }
 

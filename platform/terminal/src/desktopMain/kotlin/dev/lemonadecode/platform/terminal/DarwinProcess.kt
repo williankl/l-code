@@ -7,6 +7,9 @@ import com.sun.jna.NativeLibrary
 import com.sun.jna.Platform
 import com.sun.jna.Pointer
 import dev.lemonadecode.platform.process.ProcessParent
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 
 /**
  * What `ps` and `lsof` tell about a process on macOS, asked of the kernel directly, with the very
@@ -15,11 +18,15 @@ import dev.lemonadecode.platform.process.ProcessParent
  * `proc_pidinfo` gives its task info, then names the folder `proc_pidinfo` gives as its current one.
  *
  * A read answers only when the kernel answered in full: the call succeeded and filled the whole
- * record, for that very process. Otherwise its callers start `ps` or `lsof` as they always did, which
- * also covers what isn't matched here: a folder name that isn't printable ASCII, or has a backslash,
- * which `lsof` prints escaped, depending on the locale. The one failure answered without them is a
- * process the kernel says doesn't exist (`ESRCH`), which `lsof` passes over too; see [DirectoryRead].
- * Every buffer is allocated at the size the kernel is told, so it never writes past one.
+ * record, for that very process. Otherwise its callers start `ps` or `lsof` as they always did. The
+ * one failure answered without them is a process the kernel says doesn't exist (`ESRCH`), which
+ * `lsof` passes over too; see [DirectoryRead]. Every buffer is allocated at the size the kernel is
+ * told, so it never writes past one.
+ *
+ * A folder is named by the kernel's own bytes, read as UTF-8, whatever is in its name: an accent, an
+ * emoji, a backslash, a tab. That's where this parts from `lsof`, on purpose: what `lsof` prints is
+ * text to read, not a path. With no locale, as the app is started, it writes every byte past ASCII as
+ * `\xNN`; in every locale it doubles a backslash and writes control characters out, `\t` or `^G`.
  *
  * Record sizes and offsets are those of the macOS SDK's `sys/sysctl.h` and `sys/proc_info.h`,
  * checked alike for arm64 and x86_64; on any other system or architecture nothing here is used.
@@ -30,7 +37,7 @@ internal object DarwinProcess {
 
   /** What the kernel tells of a process's current folder, read the way `lsof` reads it. */
   sealed interface DirectoryRead {
-    /** The folder, as `lsof` would name it. */
+    /** The folder, its path exactly as the kernel gave it. */
     data class Folder(val path: String) : DirectoryRead
 
     /**
@@ -40,7 +47,14 @@ internal object DarwinProcess {
      */
     data object NoProcess : DirectoryRead
 
-    /** Anything else, like another user's process or a name `lsof` writes escaped: only `lsof` can say. */
+    /**
+     * A folder whose path the kernel gave in full, but not as UTF-8, so no path the app could open
+     * names it, and `lsof` would only write it escaped. APFS doesn't take such a name; another kind
+     * of volume might.
+     */
+    data object NotUtf8 : DirectoryRead
+
+    /** Anything else, like another user's process, a part of a record, or no path at all: only `lsof` can say. */
     data object AskLsof : DirectoryRead
   }
 
@@ -117,9 +131,9 @@ internal object DarwinProcess {
   }
 
   /**
-   * The current folder of process [pid], as `lsof -a -d cwd -p <pid> -Fn` names it, when `lsof` would
-   * print it as it is; [DirectoryRead.NoProcess] when the kernel says there's no such process; else
-   * [DirectoryRead.AskLsof].
+   * The current folder of process [pid], the one `lsof -a -d cwd -p <pid> -Fn` names, as the kernel
+   * gives it ([folderIn]), or [DirectoryRead.NotUtf8] when that path isn't UTF-8;
+   * [DirectoryRead.NoProcess] when the kernel says there's no such process; else [DirectoryRead.AskLsof].
    */
   fun currentDirectory(pid: Long): DirectoryRead {
     val pidInfo = calls?.pidInfo ?: return DirectoryRead.AskLsof
@@ -137,11 +151,27 @@ internal object DarwinProcess {
         // Ended since: `lsof` names no folder for one whose folder it can't read for that reason.
         if (read == VnodePathInfoSize) info.getByteArray(CurrentDirectoryPath, PathSize) else return@runCatching failure(read)
       }
-      val end = path.indexOf(0)
-      if (end < 1 || path[0] != '/'.code.toByte()) return@runCatching DirectoryRead.AskLsof
-      if ((0 until end).any { !printedAsIs(path[it]) }) return@runCatching DirectoryRead.AskLsof
-      DirectoryRead.Folder(String(path, 0, end, Charsets.US_ASCII))
+      folderIn(path)
     }.getOrDefault(DirectoryRead.AskLsof)
+  }
+
+  /**
+   * The folder named in [path], the bytes of a `vip_path`: everything before its NUL, read as UTF-8,
+   * the way macOS stores names. [DirectoryRead.AskLsof] for one with no NUL, an empty one, or one
+   * that doesn't start at `/`; [DirectoryRead.NotUtf8] for one that isn't UTF-8 through and through.
+   * Not decoded leniently: that would put U+FFFD in place of a byte, and name another folder.
+   */
+  fun folderIn(path: ByteArray): DirectoryRead {
+    val end = path.indexOf(0)
+    if (end < 1 || path[0] != '/'.code.toByte()) return DirectoryRead.AskLsof
+    val decoder = Charsets.UTF_8.newDecoder()
+      .onMalformedInput(CodingErrorAction.REPORT)
+      .onUnmappableCharacter(CodingErrorAction.REPORT)
+    return try {
+      DirectoryRead.Folder(decoder.decode(ByteBuffer.wrap(path, 0, end)).toString())
+    } catch (_: CharacterCodingException) {
+      DirectoryRead.NotUtf8
+    }
   }
 
   /** What a `proc_pidinfo` call that returned [read] instead of a whole record means. */
@@ -174,7 +204,4 @@ internal object DarwinProcess {
 
   /** errno for "no such process", in `sys/errno.h`. */
   private const val Esrch = 3
-
-  /** Whether `lsof` prints [byte] as it is, in every locale: printable ASCII, but for the backslash it doubles. */
-  private fun printedAsIs(byte: Byte): Boolean = byte in 0x20..0x7e && byte != '\\'.code.toByte()
 }

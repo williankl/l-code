@@ -50,10 +50,15 @@ name, the top bar, the diff and your comments keep up with every `cd`.
 
 On macOS it asks the kernel itself, with the same calls `lsof` and `ps` make, instead of starting
 them every second for every session: `lsof` goes through every process on the computer to answer
-for one. It still starts them whenever the kernel's answer isn't whole, and for a folder whose name
-`lsof` writes escaped, like one with an accent, an emoji or a backslash. A process the kernel says
-is gone, like the first of a pipeline that has finished while the rest runs, has no folder, as
-`lsof` would find.
+for one. The folder's name is the kernel's, exactly: an accent, an emoji or a backslash is just part
+of it. A process the kernel says is gone, like the first of a pipeline that has finished while the
+rest runs, has no folder, as `lsof` would find; nor has one whose path isn't UTF-8, a name APFS
+doesn't allow.
+
+It still starts `lsof` and `ps` whenever the kernel's answer isn't whole. `lsof` is given a UTF-8
+locale, so it writes accents and emoji as they are, but what it prints is meant to be read, not
+used as a path: it doubles a backslash and writes control characters out, a tab as `\t`. So in that
+rare case a folder with a backslash or a control character in its name comes out wrong.
 
 While a program the shell started holds the terminal, Lemonade Code asks for that program's folder
 instead. A program can move without the shell: Claude Code entering a worktree changes its own folder

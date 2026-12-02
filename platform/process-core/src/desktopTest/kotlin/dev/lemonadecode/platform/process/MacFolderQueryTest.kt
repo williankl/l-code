@@ -37,11 +37,10 @@ class MacFolderQueryTest {
     if (!Platform.isMac()) return
     // Finder shows each as one file.
     val packages = listOf("Foo.app", "I.pkg", "I.mpkg", "P.prefPane", "S.saver", "D.sparsebundle", "F.download", "L.photoslibrary", "T.rtfd", "S.scptd", "B.bundle", "K.kext", "X.plugin")
-    for (name in packages) {
-      assertEquals(true, MacFolderQuery.facts(folder(name))?.isPackage, name)
-      assertFalse(MacFolderQuery.facts(folder(name)).opensAsFolder(), name)
-    }
-    assertFalse(MacFolderQuery.facts(File("/System/Applications/Calculator.app")).opensAsFolder())
+    // A package is never put to Launch Services, which could register it: no app fact.
+    val packaged = MacFolderFacts(isPackage = true, opensLikeAFolder = null)
+    for (name in packages) assertEquals(packaged, MacFolderQuery.facts(folder(name)), name)
+    assertEquals(packaged, MacFolderQuery.facts(File("/System/Applications/Calculator.app")))
   }
 
   @Test
@@ -55,7 +54,7 @@ class MacFolderQueryTest {
   fun `Xcode's own folders go to Xcode, so they aren't opened as folders`() {
     if (!Platform.isMac() || !File("/Applications/Xcode.app").isDirectory) return
     for (name in listOf("Bar.xcodeproj", "Bar.xcworkspace", "P.playground", "A.xcarchive")) {
-      assertFalse(MacFolderQuery.facts(folder(name)).opensAsFolder(), name)
+      assertEquals(MacFolderFacts(isPackage = true, opensLikeAFolder = null), MacFolderQuery.facts(folder(name)), name)
     }
     // Not a package, but Xcode claims it.
     assertEquals(MacFolderFacts(isPackage = false, opensLikeAFolder = false), MacFolderQuery.facts(folder("MyKit.xcframework")))

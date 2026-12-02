@@ -18,7 +18,7 @@ internal data class MacFolderFacts(
   /**
    * Its default app is the one an ordinary folder has, Finder or whatever replaced it. False when
    * another app claims it, like Xcode an `.xcframework`, or no app would open it at all, like a
-   * framework.
+   * framework. Null for a package, which is never asked about; see [MacFolderQuery].
    */
   val opensLikeAFolder: Boolean?,
 )
@@ -32,8 +32,10 @@ internal fun MacFolderFacts?.opensAsFolder(): Boolean = this != null && isPackag
  * The package answer is Core Foundation's `kCFURLIsPackageKey`, the same as `NSURLIsPackageKey`
  * and `NSWorkspace.isFilePackageAtPath`. The app is Launch Services' default for it
  * (`LSCopyDefaultApplicationURLForURL`), compared with `CFEqual` to its default for an ordinary
- * folder, asked again each time since the user can change it. Elsewhere than macOS, or where the
- * calls can't be set up, there are no facts: null.
+ * folder, asked again each time since the user can change it. That's asked only of a folder that
+ * isn't a package: asking about a bundle can register it with Launch Services, so a package, or a
+ * folder whose package answer is missing, is never put to it and its app fact stays null.
+ * Elsewhere than macOS, or where the calls can't be set up, there are no facts: null.
  */
 internal object MacFolderQuery {
   private class Calls(
@@ -74,7 +76,8 @@ internal object MacFolderQuery {
     return runCatching {
       val url = fileUrl(calls, folder.path) ?: return null
       try {
-        MacFolderFacts(isPackage = isPackage(calls, url), opensLikeAFolder = opensLikeAFolder(calls, url))
+        val isPackage = isPackage(calls, url)
+        MacFolderFacts(isPackage = isPackage, opensLikeAFolder = if (isPackage == false) opensLikeAFolder(calls, url) else null)
       } finally {
         calls.release.invokeVoid(arrayOf(url))
       }

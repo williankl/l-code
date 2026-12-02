@@ -99,6 +99,11 @@ Claude reports its own state, plus one for each background agent. The session th
 
 The status goes away when the agent quits, or once the shell has the terminal back if it crashed.
 
+When the shell itself ends, the session shows **exited**, whatever was running in it. Its terminal
+and its row stay until it's closed, by hand or, with Close exited sessions on, by the app: once no
+sub-session is left under it, and only if its shell ran for at least 5 seconds, so one that dies at
+once, like every session restored with a shell rc that fails, stays to be read.
+
 ## The diff
 
 The diff compares the folder's **working tree** (everything on disk now, committed or not, new files
@@ -182,6 +187,10 @@ it counts even before Claude has said where it works. An archived session keeps 
 they were when it was archived.
 If any are left, the dialog asks about them, with what `git status` says about uncommitted changes
 and untracked files.
+
+A session the app closes by itself, once its shell has exited, follows the same rules and asks the
+same question, one session at a time. It looks again when git answers: if a sub-session was started
+under it meanwhile, or the switch was turned off, it leaves the session be.
 
 Deleting closes the sessions first and waits a moment for their shells, and whatever ran in them,
 to end, so nothing is left in the folder. Then it runs `git worktree remove` from the repository's

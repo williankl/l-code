@@ -14,7 +14,7 @@
   <string name="copy_on_select_description">Selecting text in the terminal copies it right away, without the indentation its lines share. Copying with the keyboard leaves that indentation out too.</string>
   <string name="terminal_selection_copied">Copied the selection</string>
   <string name="close_exited_title">Close exited sessions</string>
-  <string name="close_exited_description">A session closes by itself once its shell exits and no sub-session is left under it. One in a worktree asks first, as closing it by hand does.</string>
+  <string name="close_exited_description">A session closes by itself once its shell exits and no sub-session is left under it. If that would leave a worktree with no session in it, you’re asked first, as when closing it by hand.</string>
   <string name="keep_awake_title">Keep awake while sessions work</string>
   <string name="keep_awake_description">Stops this computer from sleeping, and its screen from dimming or locking, while any session is working.</string>
   <string name="keep_awake_tag">Keeping awake · %1$d working</string>

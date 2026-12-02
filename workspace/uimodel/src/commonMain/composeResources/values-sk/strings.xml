@@ -14,7 +14,7 @@
   <string name="copy_on_select_description">Text označený v termináli sa hneď skopíruje, bez odsadenia, ktoré majú jeho riadky spoločné. Toto odsadenie sa vynechá aj pri kopírovaní klávesnicou.</string>
   <string name="terminal_selection_copied">Označený text bol skopírovaný</string>
   <string name="close_exited_title">Zavrieť ukončené relácie</string>
-  <string name="close_exited_description">Relácia sa zavrie sama, keď sa jej shell ukončí a nezostane pod ňou žiadna podrelácia. Ak je vo worktree, najprv sa opýta, rovnako ako pri ručnom zatváraní.</string>
+  <string name="close_exited_description">Relácia sa zavrie sama, keď sa jej shell ukončí a nezostane pod ňou žiadna podrelácia. Ak by tým zostal worktree bez relácie, najprv sa opýta, rovnako ako pri ručnom zatváraní.</string>
   <string name="keep_awake_title">Nedovoliť spánok, kým relácie pracujú</string>
   <string name="keep_awake_description">Zabráni tomu, aby počítač prešiel do režimu spánku a obrazovka stmavla alebo sa uzamkla, kým niektorá relácia pracuje.</string>
   <string name="keep_awake_tag">Bez spánku · aktívne: %1$d</string>

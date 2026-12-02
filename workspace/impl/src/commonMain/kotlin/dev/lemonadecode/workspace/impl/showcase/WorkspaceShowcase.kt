@@ -646,13 +646,13 @@ private val NewRelease = UpdateState.Available(
   release = AppRelease(AppVersion(1, 9, 0), "https://github.com/williankl/loupe/releases/tag/v1.9.0", "Mobile plugin, language settings and faster diffs on large files."),
 )
 
-/** Settings open on [page] over the first screen, with the Mobile plugin on. */
+/** Settings open on [page] over the first screen, with the Mobile plugin on and exited sessions closing. */
 private fun settingsScene(
   page: SettingsPage,
   language: AppLanguage = AppLanguage.System,
   update: UpdateState = NewRelease,
 ) = scene(
-  settings = AppSettings(mobilePlugin = true, language = language),
+  settings = AppSettings(mobilePlugin = true, language = language, closeExitedSessions = true),
   view = { copy(settingsOpen = true, settingsPage = page) },
   mobile = MobileInput(tools = ShowcaseDevices.tools, devices = ShowcaseDevices.connected),
   update = update,

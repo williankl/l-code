@@ -65,6 +65,8 @@ public data class SettingsModel(
   val animations: Boolean = true,
   /** Selecting text in the terminal copies it at once. */
   val copyOnSelect: Boolean = false,
+  /** A session whose shell has exited closes by itself. */
+  val closeExitedSessions: Boolean = false,
   val imports: ImportSessionsModel = ImportSessionsModel.Empty,
 )
 

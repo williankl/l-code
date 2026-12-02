@@ -354,8 +354,8 @@ class WorkspaceContentUiTest {
   fun `each group's row shows its value`() {
     show(WorkspaceShowcase.SettingsList) {
       onNode(hasText("General") and hasText("Dark · Match system")).assertExists()
-      // Sounds are on at first, keep awake and copy on select off.
-      onNode(hasText("Sessions") and hasText("1 on")).assertExists()
+      // Closing exited sessions and sounds are on, keep awake and copy on select off.
+      onNode(hasText("Sessions") and hasText("2 on")).assertExists()
       onNode(hasText("Terminal") and hasText("All off")).assertExists()
       onNode(hasText("Plugins") and hasText("Mobile on")).assertExists()
     }
@@ -363,10 +363,10 @@ class WorkspaceContentUiTest {
       model.copy(settings = model.settings.copy(theme = ThemeOption.Light, language = LanguageOption.German, keepAwake = true, copyOnSelect = true))
     }) {
       onNode(hasText("General") and hasText("Light · Deutsch")).assertExists()
-      onNode(hasText("Sessions") and hasText("2 on")).assertExists()
+      onNode(hasText("Sessions") and hasText("3 on")).assertExists()
       onNode(hasText("Terminal") and hasText("1 on")).assertExists()
     }
-    show(WorkspaceShowcase.SettingsList, edit = { it.copy(settings = it.settings.copy(statusSounds = false)) }) {
+    show(WorkspaceShowcase.SettingsList, edit = { it.copy(settings = it.settings.copy(statusSounds = false, closeExitedSessions = false)) }) {
       onNode(hasText("Sessions") and hasText("All off")).assertExists()
     }
   }
@@ -406,7 +406,9 @@ class WorkspaceContentUiTest {
   }
 
   @Test
-  fun `the sessions page turns keep awake on and sounds off, plays each one and opens Import sessions`() = show(WorkspaceShowcase.SettingsSessions) {
+  fun `the sessions page turns closing exited sessions off, keep awake on and sounds off, plays each one and opens Import sessions`() = show(WorkspaceShowcase.SettingsSessions) {
+    onNodeWithText("A session closes by itself once its shell exits", substring = true).assertExists()
+    expect(WorkspaceEvent.SetCloseExitedSessions(false)) { onNode(isToggleable() and hasText("Close exited sessions")).performClick() }
     onNodeWithText("Plays a ding when an agent in any session finishes", substring = true).assertExists()
     onNodeWithText("Off · this computer can sleep").assertExists()
     expect(WorkspaceEvent.SetKeepAwake(true)) { onNode(isToggleable() and hasText("Keep awake while sessions work")).performClick() }

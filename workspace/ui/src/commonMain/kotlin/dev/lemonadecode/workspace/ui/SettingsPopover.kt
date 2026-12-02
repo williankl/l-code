@@ -85,6 +85,8 @@ import dev.lemonadecode.platform.localization.resolve
 import dev.lemonadecode.workspace.strings.Res
 import dev.lemonadecode.workspace.strings.animations_description
 import dev.lemonadecode.workspace.strings.animations_title
+import dev.lemonadecode.workspace.strings.close_exited_description
+import dev.lemonadecode.workspace.strings.close_exited_title
 import dev.lemonadecode.workspace.strings.copy_on_select_description
 import dev.lemonadecode.workspace.strings.copy_on_select_title
 import dev.lemonadecode.workspace.strings.keep_awake_description
@@ -247,7 +249,7 @@ private fun ColumnScope.SettingsList(
     SettingsRow(
       icon = LemonadeIcons.StackThree,
       label = stringResource(Res.string.settings_sessions),
-      value = switchesOn(settings.keepAwake, settings.statusSounds),
+      value = switchesOn(settings.closeExitedSessions, settings.keepAwake, settings.statusSounds),
       onClick = { onEvent(WorkspaceEvent.OpenSettingsPage(SettingsPage.Sessions)) },
     )
     SettingsRow(
@@ -433,6 +435,13 @@ private fun SessionsPage(
   onEvent: (WorkspaceEvent) -> Unit,
 ) {
   val colors = LemonadeTheme.colors
+  SettingSwitch(
+    title = stringResource(Res.string.close_exited_title),
+    description = stringResource(Res.string.close_exited_description),
+    checked = settings.closeExitedSessions,
+    onCheckedChange = { onEvent(WorkspaceEvent.SetCloseExitedSessions(it)) },
+  )
+  LemonadeUi.HorizontalDivider()
   SettingSwitch(
     title = stringResource(Res.string.keep_awake_title),
     description = stringResource(Res.string.keep_awake_description),

@@ -117,6 +117,9 @@ public sealed interface WorkspaceEvent {
   /** Settings › Terminal › Copy on select. */
   public data class SetCopyOnSelect(val enabled: Boolean) : WorkspaceEvent
 
+  /** Settings › Sessions › Close exited sessions. */
+  public data class SetCloseExitedSessions(val enabled: Boolean) : WorkspaceEvent
+
   /** Copy on select put a selection in the terminal on the clipboard: confirms it with a toast. */
   public data object CopiedTerminalSelection : WorkspaceEvent
 

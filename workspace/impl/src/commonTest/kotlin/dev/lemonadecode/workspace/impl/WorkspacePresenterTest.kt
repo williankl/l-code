@@ -65,6 +65,7 @@ import dev.lemonadecode.workspace.strings.recording_saved
 import dev.lemonadecode.workspace.strings.recording_saved_device_gone
 import dev.lemonadecode.workspace.strings.recording_saved_toast
 import dev.lemonadecode.workspace.strings.session_archived
+import dev.lemonadecode.workspace.strings.session_exited_closed
 import dev.lemonadecode.workspace.strings.session_path_copied
 import dev.lemonadecode.workspace.strings.size_gigabytes
 import dev.lemonadecode.workspace.strings.terminal_selection_copied
@@ -1518,6 +1519,227 @@ class WorkspacePresenterTest {
       assertEquals(null, asking.sessions.menu, "the menu gives way to the dialog")
       assertEquals(worktreeDialog, asking.closeSession)
       assertEquals(emptyList(), sessions.closed)
+    }
+  }
+
+  private val exited = dev.lemonadecode.domain.session.SessionStatus.Exited
+
+  private suspend fun closeExitedSessions() = settings.update { it.copy(closeExitedSessions = true) }
+
+  /** Three sessions side by side, none in git, so each closes in the same breath it's asked to. */
+  private fun withRow() {
+    sessions.setSessions(listOf("one", "two", "three").map { ShowcaseFixtures.session(it, it).copy(repositoryRoot = null) })
+  }
+
+  @Test
+  fun `close exited sessions is off at first, and turning it on is saved`() = runTest {
+    withSession()
+    presenter.test {
+      val model = awaitItem()
+      assertFalse(model.settings.closeExitedSessions)
+      model.eventSink(WorkspaceEvent.SetCloseExitedSessions(true))
+      awaitItemWhere { it.settings.closeExitedSessions }
+      assertEquals(true, settings.settings.value.closeExitedSessions)
+    }
+  }
+
+  @Test
+  fun `with close exited sessions off, a session whose shell exits stays`() = runTest {
+    withFamily()
+    presenter.test {
+      awaitItem()
+      sessions.setStatus(SessionId("cf"), exited)
+      sessions.setStatus(SessionId("d2"), exited)
+      testScheduler.advanceUntilIdle()
+      assertEquals(emptyList(), sessions.closed)
+      assertEquals(4, expectMostRecentItem().sessions.tiles.size)
+    }
+  }
+
+  @Test
+  fun `a session whose shell exits closes by itself, and a toast names it`() = runTest {
+    withFamily()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      // Outside git: it closes at once.
+      sessions.setStatus(SessionId("cf"), exited)
+      val closed = awaitItemWhere { it.toast != null }
+      assertEquals(listOf(SessionId("cf")), sessions.closed)
+      assertEquals(Res.string.session_exited_closed.asLemonadeCodeString("checkout-flake"), closed.toast)
+
+      // In git: once git says it leaves no worktree unused.
+      sessions.setStatus(SessionId("d2"), exited)
+      val again = awaitItemWhere { it.toast == Res.string.session_exited_closed.asLemonadeCodeString("atomic-refill") }
+      assertEquals(listOf(SessionId("cf"), SessionId("d2")), sessions.closed)
+      assertEquals(null, again.closeSession)
+    }
+  }
+
+  @Test
+  fun `a session that exits with sub-sessions open stays exited until they're gone, then closes`() = runTest {
+    withFamily()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      sessions.setStatus(SessionId("r1"), exited)
+      testScheduler.advanceUntilIdle()
+      assertEquals(emptyList(), sessions.closed, "exit in a parent never ends what runs under it")
+
+      expectMostRecentItem().eventSink(WorkspaceEvent.CloseSession("d2"))
+      val closed = awaitItemWhere { it.toast == Res.string.session_exited_closed.asLemonadeCodeString("review-1") }
+      assertEquals(listOf(SessionId("d2"), SessionId("r1")), sessions.closed)
+      assertEquals(listOf("ar", "cf"), closed.sessions.tiles.map { it.id })
+    }
+  }
+
+  @Test
+  fun `an exited session that would leave its worktree unused asks first, and keeping it closes with no toast`() = runTest {
+    withWorktree()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      sessions.setStatus(SessionId("s2"), exited)
+      val asking = awaitItemWhere { it.closeSession != null }
+      assertEquals(worktreeDialog, asking.closeSession)
+      assertEquals(emptyList(), sessions.closed, "nothing closes before the answer")
+
+      asking.eventSink(WorkspaceEvent.ConfirmCloseSession(deleteWorktrees = false))
+      val closed = awaitItemWhere { it.closeSession == null && it.sessions.tiles.size == 1 }
+      assertEquals(listOf(SessionId("s2")), sessions.closed)
+      assertEquals(emptyList(), sessions.removedWorktrees)
+      assertEquals(null, closed.toast)
+    }
+  }
+
+  @Test
+  fun `deleting the worktree of an exited session says only that the worktree went`() = runTest {
+    withWorktree()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      sessions.setStatus(SessionId("s2"), exited)
+      awaitItemWhere { it.closeSession != null }.eventSink(WorkspaceEvent.ConfirmCloseSession(deleteWorktrees = true))
+      val deleted = awaitItemWhere { it.toast != null }
+      assertEquals(listOf(SessionId("s2")), sessions.closed)
+      assertEquals(Res.string.worktree_deleted.asLemonadeCodeString("~/code/storefront.worktrees/sub-2"), deleted.toast)
+    }
+  }
+
+  @Test
+  fun `cancelling keeps an exited session, and it isn't asked about again`() = runTest {
+    withWorktree()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      sessions.setStatus(SessionId("s2"), exited)
+      awaitItemWhere { it.closeSession != null }.eventSink(WorkspaceEvent.CancelCloseSession)
+      awaitItemWhere { it.closeSession == null }
+
+      // The sessions change again, and the switch goes off and on: still not asked.
+      sessions.setStatus(ar, dev.lemonadecode.domain.session.SessionStatus.Working)
+      settings.update { it.copy(closeExitedSessions = false) }
+      testScheduler.advanceUntilIdle()
+      settings.update { it.copy(closeExitedSessions = true) }
+      testScheduler.advanceUntilIdle()
+      val after = expectMostRecentItem()
+      assertEquals(null, after.closeSession)
+      assertEquals(listOf("ar", "s2"), after.sessions.tiles.map { it.id })
+      assertEquals(emptyList(), sessions.closed)
+
+      // Closing it by hand still asks.
+      after.eventSink(WorkspaceEvent.CloseSession("s2"))
+      assertEquals(worktreeDialog, awaitItemWhere { it.closeSession != null }.closeSession)
+    }
+  }
+
+  @Test
+  fun `two exited sessions in worktrees are asked about one at a time`() = runTest {
+    val other = LinkedWorktree(path = "${ShowcaseFixtures.Repo}.worktrees/sub-4", branch = "feat/rate-limit-sub-4", mainCheckout = ShowcaseFixtures.Repo, hasChanges = false)
+    withWorktree(inWorktree("s4", "sub-4").copy(workingDirectory = other.path, repositoryRoot = other.path, branch = other.branch))
+    sessions.worktrees = listOf(worktree, other)
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      sessions.setStatus(SessionId("s2"), exited)
+      sessions.setStatus(SessionId("s4"), exited)
+      val first = awaitItemWhere { it.closeSession != null }
+      assertEquals("sub-2", first.closeSession?.sessionName)
+      testScheduler.advanceUntilIdle()
+
+      // Had the second question replaced the first, this answer would close sub-4.
+      first.eventSink(WorkspaceEvent.ConfirmCloseSession(deleteWorktrees = false))
+      val second = awaitItemWhere { it.closeSession?.sessionName == "sub-4" }
+      assertEquals(listOf(SessionId("s2")), sessions.closed, "the second waited for the first's answer")
+      assertEquals(listOf("~/code/storefront.worktrees/sub-4"), second.closeSession?.worktrees?.map { it.path })
+
+      second.eventSink(WorkspaceEvent.ConfirmCloseSession(deleteWorktrees = false))
+      awaitItemWhere { it.closeSession == null && it.sessions.tiles.size == 1 }
+      assertEquals(listOf(SessionId("s2"), SessionId("s4")), sessions.closed)
+    }
+  }
+
+  @Test
+  fun `sessions already exited when it's turned on close too`() = runTest {
+    withFamily()
+    sessions.setStatus(SessionId("cf"), exited)
+    sessions.setStatus(SessionId("d2"), exited)
+    presenter.test {
+      val start = awaitItem()
+      testScheduler.advanceUntilIdle()
+      assertEquals(emptyList(), sessions.closed, "off, they stay")
+
+      start.eventSink(WorkspaceEvent.SetCloseExitedSessions(true))
+      val closed = awaitItemWhere { it.sessions.tiles.size == 2 }
+      assertEquals(setOf(SessionId("cf"), SessionId("d2")), sessions.closed.toSet())
+      assertEquals(listOf("ar", "r1"), closed.sessions.tiles.map { it.id })
+    }
+  }
+
+  @Test
+  fun `an exited session that was selected gives way to its parent, else the next at its level, else the one before`() = runTest {
+    withFamily()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem().eventSink(WorkspaceEvent.SelectSession("d2"))
+      awaitItemWhere { it.header?.name == "atomic-refill" }
+      sessions.setStatus(SessionId("d2"), exited)
+      awaitItemWhere { it.header?.name == "review-1" && it.sessions.tiles.none { tile -> tile.id == "d2" } }
+    }
+  }
+
+  @Test
+  fun `an exited session that was selected gives way to the next at its level, else the one before`() = runTest {
+    withRow()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem().eventSink(WorkspaceEvent.SelectSession("two"))
+      awaitItemWhere { it.header?.name == "two" }
+      sessions.setStatus(SessionId("two"), exited)
+      awaitItemWhere { it.header?.name == "three" && it.sessions.tiles.size == 2 }
+      sessions.setStatus(SessionId("three"), exited)
+      awaitItemWhere { it.header?.name == "one" && it.sessions.tiles.size == 1 }
+    }
+  }
+
+  @Test
+  fun `closing the selected session by hand selects the next at its level, as archiving does`() = runTest {
+    withRow()
+    presenter.test {
+      awaitItem().eventSink(WorkspaceEvent.SelectSession("two"))
+      awaitItemWhere { it.header?.name == "two" }.eventSink(WorkspaceEvent.CloseSelectedSession)
+      awaitItemWhere { it.header?.name == "three" && it.sessions.tiles.size == 2 }.eventSink(WorkspaceEvent.CloseSelectedSession)
+      awaitItemWhere { it.header?.name == "one" && it.sessions.tiles.size == 1 }
+    }
+  }
+
+  @Test
+  fun `closing the selected sub-session by hand selects its parent`() = runTest {
+    withFamily()
+    presenter.test {
+      awaitItem().eventSink(WorkspaceEvent.SelectSession("d2"))
+      awaitItemWhere { it.header?.name == "atomic-refill" }.eventSink(WorkspaceEvent.CloseSelectedSession)
+      awaitItemWhere { it.header?.name == "review-1" && it.sessions.tiles.size == 3 }
     }
   }
 

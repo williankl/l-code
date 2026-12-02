@@ -13,6 +13,8 @@
   <string name="copy_on_select_title">Copiar al seleccionar</string>
   <string name="copy_on_select_description">El texto que selecciones en el terminal se copia al instante, sin la sangría que comparten sus líneas. Al copiar con el teclado tampoco se incluye esa sangría.</string>
   <string name="terminal_selection_copied">Selección copiada</string>
+  <string name="close_exited_title">Cerrar sesiones terminadas</string>
+  <string name="close_exited_description">Una sesión se cierra sola cuando su shell termina y no queda ninguna subsesión debajo. Si está en un worktree, pregunta antes, como al cerrarla a mano.</string>
   <string name="keep_awake_title">Mantener activo mientras trabajan las sesiones</string>
   <string name="keep_awake_description">Impide que este equipo entre en reposo, y que la pantalla se atenúe o se bloquee, mientras alguna sesión esté trabajando.</string>
   <string name="keep_awake_tag">Manteniendo activo · %1$d trabajando</string>
@@ -243,6 +245,7 @@
   <string name="session_archive_detail">La detiene y la guarda en Archivadas</string>
   <string name="session_archive_action">Archivar sesión</string>
   <string name="session_archived">%1$s archivada</string>
+  <string name="session_exited_closed">%1$s terminó y se cerró</string>
   <string name="archived_title">Archivadas</string>
   <string name="archived_show">Mostrar sesiones archivadas</string>
   <string name="archived_hide">Ocultar sesiones archivadas</string>

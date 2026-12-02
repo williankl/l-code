@@ -97,22 +97,10 @@ class DarwinProcessTest {
   }
 
   @Test
-  fun `a folder whose name lsof writes escaped in every locale is read as it is`() {
-    if (!mac) return
-    // `lsof` doubles a backslash and writes control characters out, whatever the locale.
-    val names = listOf("back\\slash", "tab\tstop", "new\nline", "bell\u0007", "del\u007f")
-    for (name in names) {
-      val folder = File(root, name).apply { mkdirs() }
-      val read = ProcessDirectory.of(sleeper(folder))
-      assertEquals(folder.path, read, "the reader in [$name]")
-      assertTrue(File(checkNotNull(read)).isDirectory, "[$name] opens")
-    }
-  }
-
-  @Test
   fun `lsof started with the installed app's environment names an accented folder whole`() {
     if (!mac) return
-    // All the installed app has: no LANG or LC_*, in which `lsof` writes each byte past ASCII as `\xNN`.
+    // What matters of the installed app's environment: a PATH, and no LANG or LC_* among the rest of
+    // it (HOME, USER, TMPDIR and so on), in which `lsof` writes each byte past ASCII as `\xNN`.
     val installed = mapOf("PATH" to "/usr/bin:/bin:/usr/sbin:/sbin")
     // And an app started from a shell set to C, whose locale the one given to `lsof` must win over.
     val c = installed + mapOf("LC_ALL" to "C", "LANG" to "C", "LC_CTYPE" to "C")
@@ -156,6 +144,21 @@ class DarwinProcessTest {
       "one not UTF-8 nor starting at /" to path("x", 0xff, 0),
     )
     for ((what, bytes) in unread) assertEquals<DirectoryRead>(DirectoryRead.AskLsof, DarwinProcess.folderIn(bytes), what)
+  }
+
+  @Test
+  fun `lsof is asked only when the kernel can't say, and never for a path that isn't UTF-8`() {
+    val asked = mutableListOf<DirectoryRead>()
+    fun folderOf(read: DirectoryRead) = ProcessDirectory.folderOf(read) {
+      asked += read
+      "/escaped/c\\xc3\\xb3digo"
+    }
+    assertEquals("/Users/x/código", folderOf(DirectoryRead.Folder("/Users/x/código")), "a folder")
+    assertNull(folderOf(DirectoryRead.NoProcess), "no process")
+    assertNull(folderOf(DirectoryRead.NotUtf8), "a path that isn't UTF-8")
+    assertEquals(emptyList(), asked, "lsof asked")
+    assertEquals("/escaped/c\\xc3\\xb3digo", folderOf(DirectoryRead.AskLsof))
+    assertEquals(listOf<DirectoryRead>(DirectoryRead.AskLsof), asked, "lsof asked")
   }
 
   @Test

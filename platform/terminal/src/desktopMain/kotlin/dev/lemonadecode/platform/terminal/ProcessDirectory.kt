@@ -25,26 +25,31 @@ internal object ProcessDirectory {
   fun of(pid: Long): String? = runCatching {
     when {
       os.startsWith("Linux") -> Files.readSymbolicLink(Paths.get("/proc/$pid/cwd")).toString()
-      os.startsWith("Mac") -> when (val read = DarwinProcess.currentDirectory(pid)) {
-        is DarwinProcess.DirectoryRead.Folder -> read.path
-        DarwinProcess.DirectoryRead.NoProcess -> null
-        // No guess: `lsof` would only write it escaped, which names some other folder.
-        DarwinProcess.DirectoryRead.NotUtf8 -> null
-        DarwinProcess.DirectoryRead.AskLsof -> fromLsof(pid)
-      }
+      os.startsWith("Mac") -> folderOf(DarwinProcess.currentDirectory(pid)) { fromLsof(pid) }
       else -> null
     }
   }.getOrNull()
 
+  /** The folder the kernel's [read] names on macOS, asking [lsof] only when the kernel can't say. */
+  internal fun folderOf(read: DarwinProcess.DirectoryRead, lsof: () -> String?): String? = when (read) {
+    is DarwinProcess.DirectoryRead.Folder -> read.path
+    DarwinProcess.DirectoryRead.NoProcess -> null
+    // No guess: `lsof` would only write it escaped, which names some other folder.
+    DarwinProcess.DirectoryRead.NotUtf8 -> null
+    DarwinProcess.DirectoryRead.AskLsof -> lsof()
+  }
+
   /**
-   * The folder `lsof` names for process [pid], started with the environment [inherited] (the app's
-   * own, unless a test says otherwise) and a UTF-8 locale over it.
+   * The folder `lsof` names for process [pid], started with a UTF-8 locale over the environment it
+   * inherits from the app, or over [environment] instead when one is given, as a test does.
    */
-  internal fun fromLsof(pid: Long, inherited: Map<String, String> = System.getenv()): String? {
+  internal fun fromLsof(pid: Long, environment: Map<String, String>? = null): String? {
     val builder = ProcessBuilder("lsof", "-a", "-d", "cwd", "-p", pid.toString(), "-Fn")
     builder.environment().run {
-      clear()
-      putAll(inherited)
+      if (environment != null) {
+        clear()
+        putAll(environment)
+      }
       // With no locale, as macOS starts the app, `lsof` writes every byte past ASCII as `\xNN`.
       // LC_ALL wins over LANG and every other LC_*, whatever came with the app. en_US.UTF-8 ships
       // with every macOS; C.UTF-8, which would do as well, isn't on older ones.

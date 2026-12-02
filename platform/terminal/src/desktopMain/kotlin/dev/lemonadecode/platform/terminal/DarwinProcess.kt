@@ -54,7 +54,7 @@ internal object DarwinProcess {
      */
     data object NotUtf8 : DirectoryRead
 
-    /** Anything else, like another user's process or a part of a path: only `lsof` can say. */
+    /** Anything else, like another user's process, a part of a record, or no path at all: only `lsof` can say. */
     data object AskLsof : DirectoryRead
   }
 
@@ -132,8 +132,8 @@ internal object DarwinProcess {
 
   /**
    * The current folder of process [pid], the one `lsof -a -d cwd -p <pid> -Fn` names, as the kernel
-   * gives it ([folderIn]); [DirectoryRead.NoProcess] when the kernel says there's no such process; else
-   * [DirectoryRead.AskLsof].
+   * gives it ([folderIn]), or [DirectoryRead.NotUtf8] when that path isn't UTF-8;
+   * [DirectoryRead.NoProcess] when the kernel says there's no such process; else [DirectoryRead.AskLsof].
    */
   fun currentDirectory(pid: Long): DirectoryRead {
     val pidInfo = calls?.pidInfo ?: return DirectoryRead.AskLsof

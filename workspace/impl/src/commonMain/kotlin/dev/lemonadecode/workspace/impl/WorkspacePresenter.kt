@@ -55,6 +55,7 @@ import dev.lemonadecode.platform.localization.LemonadeCodeString
 import dev.lemonadecode.platform.localization.asLemonadeCodeString
 import dev.lemonadecode.platform.localization.systemLanguageTag
 import dev.lemonadecode.platform.presenter.LemonadeCodePresenter
+import dev.lemonadecode.platform.process.FolderOpener
 import dev.lemonadecode.platform.process.HomeDirectory
 import dev.lemonadecode.platform.process.abbreviateHome
 import dev.lemonadecode.platform.sound.Chime
@@ -74,6 +75,7 @@ import dev.lemonadecode.workspace.strings.archived_restored_at_home
 import dev.lemonadecode.workspace.strings.archived_restored_at_home_many
 import dev.lemonadecode.workspace.strings.archived_some_stayed
 import dev.lemonadecode.workspace.strings.devices_disconnected
+import dev.lemonadecode.workspace.strings.error_folder_missing
 import dev.lemonadecode.workspace.strings.file_path_copied
 import dev.lemonadecode.workspace.strings.import_done
 import dev.lemonadecode.workspace.strings.import_interrupted
@@ -124,6 +126,7 @@ public class WorkspacePresenter internal constructor(
   private val mobileService: MobileService,
   private val soundPlayer: SoundPlayer,
   private val sessionImports: SessionImportService,
+  private val folderOpener: FolderOpener,
   private val clock: WallClock,
 ) : LemonadeCodePresenter<WorkspaceModel>() {
   @Composable
@@ -713,6 +716,15 @@ public class WorkspacePresenter internal constructor(
           is WorkspaceEvent.CopiedSessionPath -> showToast(Res.string.session_path_copied.asLemonadeCodeString(event.path)) {
             it.copy(sessionMenu = null, renaming = null)
           }
+          // No toast: the file manager coming up says it worked.
+          is WorkspaceEvent.OpenSessionFolder -> {
+            update { it.copy(sessionMenu = null, renaming = null) }
+            scope.launch {
+              if (!folderOpener.open(event.path)) {
+                fail(Res.string.error_folder_missing.asLemonadeCodeString(abbreviateHome(event.path, homeDirectory.path)))
+              }
+            }
+          }
           is WorkspaceEvent.ArchiveSession -> sessionOf(event.sessionId)?.let(::archive)
           WorkspaceEvent.ToggleArchivedSessions -> update { it.copy(archivedOpen = !it.archivedOpen) }
           is WorkspaceEvent.RestoreArchivedSession -> restore(SessionId(event.sessionId))
@@ -735,7 +747,7 @@ public class WorkspacePresenter internal constructor(
             if (drag != null) moveSession(drag.sessionId, drag.index)
           }
           WorkspaceEvent.CancelSessionDrag -> update { it.copy(sessionDrag = null) }
-          // The menu stays open on the row as it moves, for another step.
+          // Declared on the row as accessibility actions; a menu open on it stays open as it moves.
           is WorkspaceEvent.MoveSessionUp -> sessionOf(event.sessionId)?.let { moveSession(it.id, siblingIndex(it.id) - 1) }
           is WorkspaceEvent.MoveSessionDown -> sessionOf(event.sessionId)?.let { moveSession(it.id, siblingIndex(it.id) + 1) }
 

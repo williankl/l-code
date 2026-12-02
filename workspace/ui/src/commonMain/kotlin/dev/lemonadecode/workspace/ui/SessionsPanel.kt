@@ -235,7 +235,7 @@ private fun FlatSessionRow(
       selected = row.selected,
       onClick = { onEvent(WorkspaceEvent.SelectSession(row.id)) },
       shape = LemonadeTheme.shapes.radius300,
-      modifier = Modifier.weight(1f).menuRing(menu != null, LemonadeTheme.shapes.radius300).sessionActions(row.id, labels, menuAt, onEvent),
+      modifier = Modifier.weight(1f).menuRing(menu != null, LemonadeTheme.shapes.radius300).sessionActions(row.id, labels, menuAt, canMoveUp = row.canMoveUp, canMoveDown = row.canMoveDown, onEvent = onEvent),
     ) {
       Row(
         horizontalArrangement = Arrangement.spacedBy(spaces.spacing200),
@@ -334,7 +334,7 @@ private fun TreeSessionRow(
       modifier = Modifier
         .weight(1f)
         .menuRing(menu != null, LemonadeTheme.shapes.radius300)
-        .sessionActions(row.id, labels, menuAt, onEvent)
+        .sessionActions(row.id, labels, menuAt, canMoveUp = row.canMoveUp, canMoveDown = row.canMoveDown, onEvent = onEvent)
         .sessionDragSource(row.id, drag, onEvent),
     ) {
       Row(
@@ -688,7 +688,7 @@ private fun SessionTile(
         .background(if (tile.selected) colors.background.bgElevatedHigh else colors.background.bgNeutralSubtle)
         .then(outline)
         .menuRing(menu != null, shape)
-        .sessionActions(tile.id, labels, menuAt, onEvent)
+        .sessionActions(tile.id, labels, menuAt, canMoveUp = tile.canMoveUp, canMoveDown = tile.canMoveDown, onEvent = onEvent)
         .clickable(role = Role.Button, onClick = { onEvent(WorkspaceEvent.SelectSession(tile.id)) })
         .semantics { contentDescription = tile.name },
     ) {

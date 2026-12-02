@@ -48,7 +48,7 @@ class SessionDropTest {
   @Test
   fun `the rows nested under a dragged one move with it`() {
     val rows = depths.map { (id, depth) ->
-      SessionTreeRowModel(id, id, "zsh".asLemonadeCodeString(), SessionStatus.Shell, false, depth, emptyList(), null, null)
+      SessionTreeRowModel(id, id, "zsh".asLemonadeCodeString(), SessionStatus.Shell, false, depth, emptyList(), null, null, canMoveUp = false, canMoveDown = false)
     }
     assertEquals(setOf("review-1", "atomic"), movingRows(rows, "review-1"))
     assertEquals(setOf("api", "review-1", "atomic", "review-2"), movingRows(rows, "api"))

@@ -11,11 +11,13 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.MouseButton
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -39,6 +41,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollToNode
@@ -875,6 +878,16 @@ class WorkspaceContentUiTest {
     val clipboard = FakeClipboard()
     show(WorkspaceShowcase.SessionMenu, edit = { it }, clipboard = clipboard) {
       onNodeWithText("~/code/storefront · feat/rate-limit").assertExists()
+      val items = listOf(
+        "Rename",
+        "Copy folder path",
+        "Open folder",
+        "New sub-session in current worktree",
+        "New sub-session in new worktree",
+        "Archive",
+        "Close session",
+      )
+      assertEquals(items, items.sortedBy { onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }, "top to bottom")
       onNodeWithText("Same folder · feat/rate-limit").assertExists()
       onNodeWithText("New branch from feat/rate-limit").assertExists()
       expect(WorkspaceEvent.CreateSubSessionFrom("d3", SubSessionLocation.SameFolder)) { onNodeWithText("New sub-session in current worktree").performClick() }
@@ -882,6 +895,10 @@ class WorkspaceContentUiTest {
       expect(WorkspaceEvent.StartRenamingSession("d3")) { onNodeWithText("Rename").performClick() }
       expect(WorkspaceEvent.CopiedSessionPath(ShowcaseFixtures.Repo)) { onNodeWithText("Copy folder path").performClick() }
       assertEquals(ShowcaseFixtures.Repo, clipboard.text)
+      expect(WorkspaceEvent.OpenSessionFolder(ShowcaseFixtures.Repo)) { onNodeWithText("Open folder").performClick() }
+      // Declared on the row as accessibility actions instead; a pointer drags it.
+      onNodeWithText("Move up").assertDoesNotExist()
+      onNodeWithText("Move down").assertDoesNotExist()
       onNodeWithText("Stops it, keeps it under Archived").assertExists()
       expect(WorkspaceEvent.ArchiveSession("d3")) { onNodeWithText("Archive").performClick() }
       expect(WorkspaceEvent.CloseSession("d3")) { onNodeWithText("Close session").performClick() }
@@ -1042,14 +1059,35 @@ class WorkspaceContentUiTest {
     expect(WorkspaceEvent.CancelSessionDrag) { onAllNodes(isRoot())[0].performKeyInput { pressKey(Key.Escape) } }
   }
 
+  /** The custom accessibility actions this node declares, by label. */
+  private fun SemanticsNodeInteraction.customActions(): List<String> = fetchSemanticsNode().config.getOrElseNullable(SemanticsActions.CustomActions) { null }.orEmpty().map { it.label }
+
   @Test
-  fun `the menu moves a session up or down, and leaves out what can't happen`() = show(WorkspaceShowcase.MovingInMenu) {
-    expect(WorkspaceEvent.MoveSessionUp("r2")) { onNodeWithText("Move up").performClick() }
-    onNodeWithText("Move down").assertIsNotEnabled()
-    events.clear()
-    onNodeWithText("Move down").performClick()
-    waitForIdle()
-    assertEquals(emptyList(), events)
+  fun `a row declares Move up and Move down as accessibility actions only where its session can go`() = show(WorkspaceShowcase.SessionTree) {
+    // The rows in the sidebar, not the header's name of the one shown.
+    fun row(name: String) = onNode(hasText(name) and hasAnyAncestor(hasContentDescription("Sessions")))
+    val always = listOf("Session options", "Rename session")
+    val ending = listOf("Archive session", "Close session")
+    assertEquals(always + "Move down" + ending, row("api-ratelimit").customActions(), "the first at the top")
+    assertEquals(always + "Move up" + "Move down" + ending, row("checkout-flake").customActions())
+    assertEquals(always + "Move up" + ending, row("scratch").customActions(), "the last at the top")
+    assertEquals(always + "Move down" + ending, row("lua-script").customActions(), "the first under atomic-refill")
+    assertEquals(always + "Move up" + ending, row("watch-multi").customActions(), "the last under atomic-refill")
+    assertEquals(always + ending, row("bench-redis").customActions(), "alone under lua-script")
+
+    expect(WorkspaceEvent.MoveSessionUp("cf")) { row("checkout-flake").performCustomAccessibilityActionWithLabel("Move up") }
+    expect(WorkspaceEvent.MoveSessionDown("cf")) { row("checkout-flake").performCustomAccessibilityActionWithLabel("Move down") }
+    expect(WorkspaceEvent.MoveSessionDown("d3")) { row("lua-script").performCustomAccessibilityActionWithLabel("Move down") }
+  }
+
+  @Test
+  fun `the rail's tiles declare the same moves`() = show(WorkspaceShowcase.CommentOnDiff) {
+    val always = listOf("Session options", "Rename session")
+    val ending = listOf("Archive session", "Close session")
+    assertEquals(always + "Move down" + ending, onNodeWithContentDescription("api-ratelimit").customActions())
+    assertEquals(always + ending, onNodeWithContentDescription("review-1").customActions(), "alone under api-ratelimit")
+    assertEquals(always + "Move up" + ending, onNodeWithContentDescription("scratch").customActions())
+    expect(WorkspaceEvent.MoveSessionUp("sc")) { onNodeWithContentDescription("scratch").performCustomAccessibilityActionWithLabel("Move up") }
   }
 
   @Test

@@ -33,7 +33,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class SessionDragUiTest {
   private val rows = listOf("api" to 0, "review" to 1, "checkout" to 0).map { (id, depth) ->
-    SessionTreeRowModel(id, id, "zsh".asLemonadeCodeString(), SessionStatus.Shell, false, depth, emptyList(), null, null)
+    SessionTreeRowModel(id, id, "zsh".asLemonadeCodeString(), SessionStatus.Shell, false, depth, emptyList(), null, null, canMoveUp = false, canMoveDown = false)
   }
 
   @Test

@@ -63,6 +63,7 @@ class WorkspacePreviewTest {
     FakeMobileService(),
     FakeSoundPlayer(),
     FakeSessionImportService(),
+    FakeFolderOpener(),
   ) { 0L }
 
   private val logo = FileDiff("art/logo.png", null, FileChange.Modified, "PNG", emptyList(), isBinary = true)

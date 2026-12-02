@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
@@ -58,6 +59,7 @@ import dev.lemonadecode.sessions.api.SessionTerminals
 import dev.lemonadecode.sessions.fake.FakeSessionService
 import dev.lemonadecode.settings.fake.FakeSettingsService
 import dev.lemonadecode.updates.fake.FakeUpdateService
+import dev.lemonadecode.workspace.impl.FakeFolderOpener
 import dev.lemonadecode.workspace.impl.WorkspacePresenter
 import dev.lemonadecode.workspace.impl.WorkspaceScreen
 import dev.lemonadecode.workspace.impl.showcase.ShowcaseDevices
@@ -81,6 +83,7 @@ class WorkspaceFlowUiTest {
   private val updates = FakeUpdateService()
   private val mobile = FakeMobileService()
   private val sounds = FakeSoundPlayer()
+  private val folders = FakeFolderOpener()
   private val presenter = WorkspacePresenter(
     sessionService = sessions,
     reviewService = reviews,
@@ -92,6 +95,7 @@ class WorkspaceFlowUiTest {
     mobileService = mobile,
     soundPlayer = sounds,
     sessionImports = FakeSessionImportService(),
+    folderOpener = folders,
     clock = { 0L },
   )
   private val ar = SessionId("ar")
@@ -285,7 +289,7 @@ class WorkspaceFlowUiTest {
   }
 
   @Test
-  fun `dragging a session up the tree puts it there with its sub-session, and the menu moves it back`() {
+  fun `dragging a session up the tree puts it there with its sub-session, and the row's Move down action moves it back`() {
     sessions.setSessions(
       listOf(
         ShowcaseFixtures.session("ar", "api-ratelimit"),
@@ -316,11 +320,35 @@ class WorkspaceFlowUiTest {
       }
       onAllNodes(hasText("checkout-flake")).assertCountEquals(1)
 
-      row("checkout-flake").performMouseInput { rightClick(center) }
-      waitFor(hasText("Move down"))
-      onNodeWithText("Move down").performClick()
+      // Declared on the row, not in the menu.
+      row("checkout-flake").performCustomAccessibilityActionWithLabel("Move down")
       waitUntil(timeoutMillis = 5_000) { order() == listOf("ar", "cf", "cf1") }
       assertEquals(listOf(SessionId("cf") to 0, SessionId("cf") to 1), sessions.moved)
+    }
+  }
+
+  @Test
+  fun `the menu opens a session's folder in the file manager, or says it's gone`() {
+    sessions.setSessions(
+      listOf(
+        ShowcaseFixtures.session("ar", "api-ratelimit"),
+        ShowcaseFixtures.session("cf", "checkout-flake", folder = "${ShowcaseFixtures.Home}/scratch"),
+      ),
+    )
+    folders.missing += "${ShowcaseFixtures.Home}/scratch"
+    flow {
+      // The row in the sidebar, not the header's name of the one shown.
+      onNode(hasText("api-ratelimit") and hasAnyAncestor(hasContentDescription("Sessions"))).performMouseInput { rightClick(center) }
+      waitFor(hasText("Open folder"))
+      onNodeWithText("Open folder").performClick()
+      waitForGone(hasText("Open folder"))
+      assertEquals(listOf(ShowcaseFixtures.Repo), folders.opened)
+
+      onNodeWithText("checkout-flake").performMouseInput { rightClick(center) }
+      waitFor(hasText("Open folder"))
+      onNodeWithText("Open folder").performClick()
+      waitFor(hasText("That folder no longer exists: ~/scratch"))
+      assertEquals(listOf(ShowcaseFixtures.Repo), folders.opened)
     }
   }
 

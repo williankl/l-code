@@ -50,6 +50,7 @@ import dev.lemonadecode.workspace.strings.archived_parent_archived
 import dev.lemonadecode.workspace.strings.archived_restored_at_home
 import dev.lemonadecode.workspace.strings.archived_restored_at_home_many
 import dev.lemonadecode.workspace.strings.archived_some_stayed
+import dev.lemonadecode.workspace.strings.error_folder_missing
 import dev.lemonadecode.workspace.strings.error_launch
 import dev.lemonadecode.workspace.strings.error_parent_archived
 import dev.lemonadecode.workspace.strings.error_worktree_delete
@@ -133,6 +134,7 @@ class WorkspacePresenterTest {
   private val mobile = FakeMobileService()
   private val sounds = FakeSoundPlayer()
   private val imports = FakeSessionImportService()
+  private val folders = FakeFolderOpener()
 
   /** What the presenter's clock says; tests move it on by hand. */
   private var now: Long = Now
@@ -147,6 +149,7 @@ class WorkspacePresenterTest {
     mobile,
     sounds,
     imports,
+    folders,
   ) { now }
 
   private fun withSession() {
@@ -2431,6 +2434,7 @@ class WorkspacePresenterTest {
       mobile,
       sounds,
       imports,
+      folders,
     ) { Now }
     presenter.test {
       val first = awaitItem()
@@ -2483,32 +2487,43 @@ class WorkspacePresenterTest {
     }
   }
 
+  /** Whether [id]'s row in the tree can move up, and down, among its siblings. */
+  private fun WorkspaceModel.moves(id: String): Pair<Boolean, Boolean>? = (sessions.navigation as SessionNavigationModel.Tree).rows.firstOrNull { it.id == id }?.let { it.canMoveUp to it.canMoveDown }
+
   @Test
-  fun `the menu moves a session a place up or down among its siblings, and stays open on it`() = runTest {
+  fun `a session moves a place up or down among its siblings, where its row says it can`() = runTest {
     withFamily()
     presenter.test {
-      awaitItem().eventSink(WorkspaceEvent.OpenSessionMenu("cf"))
-      val last = awaitItemWhere { it.sessions.menu != null }
-      assertEquals(true, last.sessions.menu?.canMoveUp)
-      assertEquals(false, last.sessions.menu?.canMoveDown)
+      val last = awaitItemWhere { it.moves("cf") != null }
+      assertEquals(true to false, last.moves("cf"))
+      assertEquals(false to true, last.moves("ar"))
+      assertEquals(true to false, last.sessions.tiles.single { it.id == "cf" }.let { it.canMoveUp to it.canMoveDown }, "the rail's tile too")
 
       last.eventSink(WorkspaceEvent.MoveSessionUp("cf"))
-      val first = awaitItemWhere { it.sessions.menu?.canMoveDown == true }
+      val first = awaitItemWhere { it.moves("cf") == (false to true) }
       assertEquals(listOf("cf", "ar", "r1", "d2"), order())
-      assertEquals("cf", first.sessions.menu?.sessionId, "the menu stays open on it, for another step")
-      assertEquals(false, first.sessions.menu?.canMoveUp)
+      assertEquals(true to false, first.moves("ar"))
 
       // Already the first: up goes nowhere.
       first.eventSink(WorkspaceEvent.MoveSessionUp("cf"))
       first.eventSink(WorkspaceEvent.MoveSessionDown("cf"))
-      awaitItemWhere { it.sessions.menu?.canMoveUp == true }
+      awaitItemWhere { it.moves("cf") == (true to false) }
       assertEquals(listOf(SessionId("cf") to 0, SessionId("cf") to 1), sessions.moved)
       assertEquals(listOf("ar", "r1", "d2", "cf"), order())
 
       // A sub-session alone under its parent has nowhere to go.
-      first.eventSink(WorkspaceEvent.OpenSessionMenu("r1"))
-      val alone = awaitItemWhere { it.sessions.menu?.sessionId == "r1" }.sessions.menu!!
-      assertEquals(false to false, alone.canMoveUp to alone.canMoveDown)
+      assertEquals(false to false, first.moves("r1"))
+    }
+  }
+
+  @Test
+  fun `a menu open on a session stays open on it as it moves`() = runTest {
+    withFamily()
+    presenter.test {
+      awaitItem().eventSink(WorkspaceEvent.OpenSessionMenu("cf"))
+      awaitItemWhere { it.sessions.menu != null }.eventSink(WorkspaceEvent.MoveSessionUp("cf"))
+      val moved = awaitItemWhere { it.moves("cf") == (false to true) }
+      assertEquals("cf", moved.sessions.menu?.sessionId)
     }
   }
 
@@ -2522,6 +2537,38 @@ class WorkspacePresenterTest {
       assertEquals(null, copied.sessions.menu)
       assertEquals(Res.string.session_path_copied.asLemonadeCodeString(ShowcaseFixtures.Repo), copied.toast)
       awaitItemWhere { it.toast == null }
+    }
+  }
+
+  @Test
+  fun `opening a session's folder hands it to the file manager and closes the menu, with no toast`() = runTest {
+    withFamily()
+    presenter.test {
+      awaitItem().eventSink(WorkspaceEvent.OpenSessionMenu("cf"))
+      awaitItemWhere { it.sessions.menu != null }.eventSink(WorkspaceEvent.OpenSessionFolder(ShowcaseFixtures.Repo))
+      val closed = awaitItemWhere { it.sessions.menu == null }
+      yieldUntil { folders.opened.isNotEmpty() }
+      assertEquals(listOf(ShowcaseFixtures.Repo), folders.opened)
+      // A model from after the folder opened: a toast or an error then would still be up.
+      closed.eventSink(WorkspaceEvent.OpenSessionMenu("cf"))
+      val after = awaitItemWhere { it.sessions.menu != null }
+      assertNull(after.toast)
+      assertNull(after.error)
+    }
+  }
+
+  @Test
+  fun `opening a folder that's gone opens nothing and says so, naming it from home`() = runTest {
+    withFamily()
+    val gone = "${ShowcaseFixtures.Home}/code/old-checkout"
+    folders.missing += gone
+    presenter.test {
+      awaitItem().eventSink(WorkspaceEvent.OpenSessionMenu("cf"))
+      awaitItemWhere { it.sessions.menu != null }.eventSink(WorkspaceEvent.OpenSessionFolder(gone))
+      val failed = awaitItemWhere { it.error != null }
+      assertEquals(Res.string.error_folder_missing.asLemonadeCodeString("~/code/old-checkout"), failed.error)
+      assertNull(failed.sessions.menu)
+      assertEquals(emptyList(), folders.opened)
     }
   }
 

@@ -212,6 +212,7 @@
   <string name="session_rename_action">Cambiar nombre de la sesión</string>
   <string name="session_name_field">Nombre de la sesión</string>
   <string name="session_copy_path">Copiar ruta de la carpeta</string>
+  <string name="session_open_folder">Abrir carpeta</string>
   <string name="session_path_copied">Copiado: %1$s</string>
   <string name="session_move_up">Mover hacia arriba</string>
   <string name="session_move_down">Mover hacia abajo</string>

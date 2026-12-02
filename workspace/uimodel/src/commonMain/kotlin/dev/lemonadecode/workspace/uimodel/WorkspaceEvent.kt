@@ -57,6 +57,12 @@ public sealed interface WorkspaceEvent {
   public data class CopiedSessionPath(val path: String) : WorkspaceEvent
 
   /**
+   * Opens the session's folder, [path], in the system's file manager and closes the menu; says so
+   * when the folder is gone.
+   */
+  public data class OpenSessionFolder(val path: String) : WorkspaceEvent
+
+  /**
    * Puts the session and its sub-sessions away under Archived: their terminals end, but nothing is
    * lost. A selected one gives way to a neighbour.
    */
@@ -86,10 +92,14 @@ public sealed interface WorkspaceEvent {
   /** Esc while dragging, or the drag was interrupted: nothing moves. */
   public data object CancelSessionDrag : WorkspaceEvent
 
-  /** The session menu's Move up: one place up among its siblings, with its sub-sessions. */
+  /**
+   * One place up among its siblings, with its sub-sessions: a custom accessibility action a
+   * session's row and tile declare. Compose's desktop runtime doesn't pass those on to the system
+   * yet; dragging is how sessions are reordered.
+   */
   public data class MoveSessionUp(val sessionId: String) : WorkspaceEvent
 
-  /** The session menu's Move down: one place down among its siblings, with its sub-sessions. */
+  /** One place down among its siblings, with its sub-sessions; see [MoveSessionUp]. */
   public data class MoveSessionDown(val sessionId: String) : WorkspaceEvent
 
   /** Opens a new terminal at home. */

@@ -191,11 +191,6 @@ public enum class WorkspaceShowcase(
     "Dragging a session into place",
     "checkout-flake is lifted out of the tree; its sub-session, which moves with it, fades where it was. The line under scratch is where letting go puts it: a session moves among its siblings.",
   ),
-  MovingInMenu(
-    "6f",
-    "Move up and Move down",
-    "The menu moves review-2 one place at a time among its siblings, for the rail, which can't be dragged, and for screen readers. It's the last one, so only Move up is on.",
-  ),
   ArchivedSessions(
     "6g",
     "Archived sessions",
@@ -554,7 +549,6 @@ private fun sceneFor(showcase: WorkspaceShowcase): Scene = when (showcase) {
   WorkspaceShowcase.DiffSounds -> soundsScene()
   WorkspaceShowcase.SettingsSessions -> settingsScene(SettingsPage.Sessions, update = UpdateState.None)
   WorkspaceShowcase.DraggingSession -> draggingScene()
-  WorkspaceShowcase.MovingInMenu -> treeScene(sessionMenu = SessionId("r2"))
   WorkspaceShowcase.ArchivedSessions -> treeScene(sessions = treeSessions.filterNot { it.id.value == "r2" }).let { scene ->
     val view = scene.input.view.copy(archivedOpen = true, toast = Res.string.session_archived.asLemonadeCodeString("review-2"))
     scene.copy(input = scene.input.copy(view = view, archived = archivedSessions))

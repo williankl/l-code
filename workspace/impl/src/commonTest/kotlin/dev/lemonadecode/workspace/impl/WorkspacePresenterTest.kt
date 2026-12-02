@@ -1808,6 +1808,68 @@ class WorkspacePresenterTest {
   }
 
   @Test
+  fun `turning the switch off while git is asked about an exited session leaves it, and turning it on asks`() = runTest {
+    withWorktree()
+    closeExitedSessions()
+    val lookup = CompletableDeferred<Unit>()
+    sessions.worktreeOfGates[SessionId("s2")] = lookup
+    presenter.test {
+      awaitItem()
+      runLong()
+      sessions.setStatus(SessionId("s2"), exited)
+      testScheduler.advanceUntilIdle()
+      settings.update { it.copy(closeExitedSessions = false) }
+      testScheduler.advanceUntilIdle()
+      lookup.complete(Unit)
+      testScheduler.advanceUntilIdle()
+      val off = expectMostRecentItem()
+      assertEquals(null, off.closeSession, "nothing is asked with the switch off")
+      assertEquals(emptyList(), sessions.closed)
+
+      off.eventSink(WorkspaceEvent.SetCloseExitedSessions(true))
+      assertEquals(worktreeDialog, awaitItemWhere { it.closeSession != null }.closeSession)
+    }
+  }
+
+  @Test
+  fun `a restored session whose fresh shell dies at once stays, however long it ran before`() = runTest {
+    withFamily()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      now += 60_000
+      expectMostRecentItem().eventSink(WorkspaceEvent.ArchiveSession("cf"))
+      awaitItemWhere { it.sessions.archived != null }.eventSink(WorkspaceEvent.RestoreArchivedSession("cf"))
+      awaitItemWhere { model -> model.sessions.tiles.any { it.id == "cf" } }
+      // Back under the same id, its new shell ends as it starts.
+      sessions.setStatus(SessionId("cf"), exited)
+      testScheduler.advanceUntilIdle()
+      assertEquals(emptyList(), sessions.closed)
+      assertTrue(expectMostRecentItem().sessions.tiles.any { it.id == "cf" })
+    }
+  }
+
+  @Test
+  fun `a restored session that exited before closes when its fresh shell runs long and exits`() = runTest {
+    withFamily()
+    presenter.test {
+      awaitItem()
+      runLong()
+      // It exits with the switch off, and is archived and restored.
+      sessions.setStatus(SessionId("cf"), exited)
+      testScheduler.advanceUntilIdle()
+      expectMostRecentItem().eventSink(WorkspaceEvent.ArchiveSession("cf"))
+      awaitItemWhere { it.sessions.archived != null }.eventSink(WorkspaceEvent.RestoreArchivedSession("cf"))
+      awaitItemWhere { model -> model.sessions.tiles.any { it.id == "cf" } }.eventSink(WorkspaceEvent.SetCloseExitedSessions(true))
+      awaitItemWhere { it.settings.closeExitedSessions }
+      runLong()
+      sessions.setStatus(SessionId("cf"), exited)
+      awaitItemWhere { it.toast == Res.string.session_exited_closed.asLemonadeCodeString("checkout-flake") }
+      assertEquals(listOf(SessionId("cf")), sessions.closed)
+    }
+  }
+
+  @Test
   fun `two exited sessions in worktrees are asked about one at a time`() = runTest {
     withTwoWorktrees()
     closeExitedSessions()

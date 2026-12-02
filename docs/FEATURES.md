@@ -87,9 +87,9 @@ opens.
 
 **Right-click a session** to rename it, copy its folder path, open its folder in Finder, Explorer
 or your Linux desktop's file manager, start a sub-session from it, [archive it](#archiving-sessions)
-or close it. On macOS, a folder that would open in an app instead, like an application or an
-Xcode project, is shown in its folder rather than opened. If the folder has gone, the app says so
-instead. Middle-click closes it too. **⌘W**
+or close it. On macOS, a folder the system would hand to an app, like an application or an Xcode
+project, or can't open as a folder, is shown in its parent instead. If the folder has gone, the app
+says so. Middle-click closes it too. **⌘W**
 closes the selected session and its sub-sessions. If that would leave a git worktree with no session
 in it, you're asked first whether to delete the worktree too (see
 [Closing a worktree's session](#closing-a-worktrees-session)). When the selected session closes, its

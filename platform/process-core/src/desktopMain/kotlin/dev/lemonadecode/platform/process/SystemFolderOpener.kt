@@ -21,24 +21,24 @@ internal class SystemFolderOpener(
 ) : FolderOpener by LaunchingFolderOpener(
   io = dispatchers.io,
   os = System.getProperty("os.name").orEmpty(),
-  opensInAnApp = MacFolderQuery::opensInAnApp,
+  macFacts = MacFolderQuery::facts,
   launch = ::launch,
 )
 
 /**
  * Resolves the folder to its real, absolute path, checks it's there, on [io], then hands it to
- * [launch] with how to open it on [os]; see [openFolder]. [opensInAnApp] is asked about the
- * resolved folder on macOS only.
+ * [launch] with how to open it on [os]; see [openFolder]. [macFacts] is asked about the resolved
+ * folder on macOS only.
  */
 internal class LaunchingFolderOpener(
   private val io: CoroutineDispatcher,
   private val os: String,
-  private val opensInAnApp: (File) -> Boolean?,
+  private val macFacts: (File) -> MacFolderFacts?,
   private val launch: (FolderLaunch, File) -> Unit,
 ) : FolderOpener {
   override suspend fun open(path: String): Boolean = withContext(io) {
     val folder = realFolder(path) ?: return@withContext false
-    launch(openFolder(os, folder.path) { opensInAnApp(folder) }, folder)
+    launch(openFolder(os, folder.path) { macFacts(folder) }, folder)
     true
   }
 }
@@ -66,19 +66,20 @@ internal sealed interface FolderLaunch {
 /**
  * How to open [folder], a resolved path, in [os]'s file manager.
  *
- * - macOS: `open`, except for a folder [opensInAnApp] says `open` would hand to an app, like an
- *   application, an Xcode project or an installer package, or one it can't tell about: that one is
- *   shown in its folder (`open -R`), never run. `java.awt.Desktop` is never asked, since it would
- *   run a package too.
+ * - macOS: `open` when [macFacts] say it would show the folder as a folder ([opensAsFolder]).
+ *   Anything else, a package, a folder another app claims or none opens, or one macOS can't tell
+ *   about, is shown in its parent (`open -R`), never handed to an app. `java.awt.Desktop` is never
+ *   asked, since it would hand it to one too.
  * - Linux: `xdg-open`, or `java.awt.Desktop` where that can't start.
  * - Windows and anything else: `java.awt.Desktop`. On Windows that's the shell's own Open
  *   (ShellExecute), which takes the path as it is: Explorer's command line would split a folder's
  *   name at a comma.
  */
-internal fun openFolder(os: String, folder: String, opensInAnApp: () -> Boolean?): FolderLaunch = when {
-  os.startsWith("Mac") -> when (opensInAnApp()) {
-    false -> FolderLaunch.Command(listOf("open", folder), orDesktop = false)
-    true, null -> FolderLaunch.Command(listOf("open", "-R", folder), orDesktop = false)
+internal fun openFolder(os: String, folder: String, macFacts: () -> MacFolderFacts?): FolderLaunch = when {
+  os.startsWith("Mac") -> if (macFacts().opensAsFolder()) {
+    FolderLaunch.Command(listOf("open", folder), orDesktop = false)
+  } else {
+    FolderLaunch.Command(listOf("open", "-R", folder), orDesktop = false)
   }
   os.startsWith("Linux") -> FolderLaunch.Command(listOf("xdg-open", folder), orDesktop = true)
   else -> FolderLaunch.Desktop

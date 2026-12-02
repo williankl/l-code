@@ -107,8 +107,8 @@ internal fun sessionActionLabels(): SessionActionLabels = SessionActionLabels(
  * clicks never select.
  *
  * The same actions, and Move up and Move down where a sibling is there to move past ([canMoveUp],
- * [canMoveDown]), are declared as custom accessibility actions. Compose's desktop runtime (1.11)
- * doesn't pass custom actions on to the system yet, so no screen reader sees them today; they're
+ * [canMoveDown]), are declared as custom accessibility actions. Compose's desktop runtime doesn't
+ * pass custom actions on to the system yet, so no screen reader sees them today; they're
  * declared for when it does. Sessions are reordered by dragging a row in the expanded sidebar.
  */
 internal fun Modifier.sessionActions(

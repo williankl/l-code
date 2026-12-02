@@ -22,30 +22,54 @@ class FolderOpenerTest {
 
   private fun command(vararg parts: String) = FolderLaunch.Command(parts.toList(), orDesktop = false)
 
+  private val plain = MacFolderFacts(isPackage = false, opensLikeAFolder = true)
+
   @Test
   fun `macOS opens a plain folder itself with open, dots in its name and all`() {
     for (folder in listOf("/Users/me/code/storefront", "/Users/me/code/next.js", "/Users/me/v1.2", "/etc/conf.d", "/Users/me/code/storefront.worktrees/sub-2", "/Users/me/my code, v2")) {
-      assertEquals(command("open", folder), openFolder("Mac OS X", folder) { false }, folder)
+      assertEquals(command("open", folder), openFolder("Mac OS X", folder) { plain }, folder)
     }
   }
 
   @Test
-  fun `macOS shows a folder that would open in an app in its parent, and one it can't tell about`() {
-    assertEquals(command("open", "-R", "/Users/me/code/Storefront.xcodeproj"), openFolder("Mac OS X", "/Users/me/code/Storefront.xcodeproj") { true })
-    assertEquals(command("open", "-R", "/Users/me/code/storefront"), openFolder("Mac OS X", "/Users/me/code/storefront") { null })
+  fun `macOS shows a package in its parent`() {
+    val project = "/Users/me/code/Storefront.xcodeproj"
+    assertEquals(command("open", "-R", project), openFolder("Mac OS X", project) { MacFolderFacts(isPackage = true, opensLikeAFolder = false) })
+    // Even one Finder would open: it would show it as one file.
+    assertEquals(command("open", "-R", project), openFolder("Mac OS X", project) { MacFolderFacts(isPackage = true, opensLikeAFolder = true) })
+  }
+
+  @Test
+  fun `macOS shows a folder another app claims, or none opens, in its parent`() {
+    val kit = "/Users/me/code/build/MyKit.xcframework"
+    assertEquals(command("open", "-R", kit), openFolder("Mac OS X", kit) { MacFolderFacts(isPackage = false, opensLikeAFolder = false) })
+  }
+
+  @Test
+  fun `macOS shows a folder it can't tell about in its parent`() {
+    val folder = "/Users/me/code/storefront"
+    for (facts in listOf(null, MacFolderFacts(null, true), MacFolderFacts(false, null), MacFolderFacts(null, null))) {
+      assertEquals(command("open", "-R", folder), openFolder("Mac OS X", folder) { facts }, facts.toString())
+    }
   }
 
   @Test
   fun `the package question is asked on macOS only`() {
     var asked = 0
-    val _ = openFolder("Linux", "/home/me") { asked++ == 0 }
-    val _ = openFolder("Windows 11", "C:\\Users\\me") { asked++ == 0 }
+    val _ = openFolder("Linux", "/home/me") {
+      asked++
+      plain
+    }
+    val _ = openFolder("Windows 11", "C:\\Users\\me") {
+      asked++
+      plain
+    }
     assertEquals(0, asked)
   }
 
   @Test
   fun `Linux opens the folder with xdg-open, and asks the desktop where that can't start`() {
-    assertEquals(FolderLaunch.Command(listOf("xdg-open", "/home/me/code/storefront"), orDesktop = true), openFolder("Linux", "/home/me/code/storefront") { true })
+    assertEquals(FolderLaunch.Command(listOf("xdg-open", "/home/me/code/storefront"), orDesktop = true), openFolder("Linux", "/home/me/code/storefront") { null })
   }
 
   @Test
@@ -63,7 +87,7 @@ class FolderOpenerTest {
     val launched = mutableListOf<Pair<FolderLaunch, File>>()
     val opener = LaunchingFolderOpener(StandardTestDispatcher(testScheduler), "Mac OS X", {
       asked += it
-      it.name.endsWith(".app")
+      MacFolderFacts(isPackage = it.name.endsWith(".app"), opensLikeAFolder = true)
     }) { how, folder -> launched += how to folder }
     assertTrue(opener.open(link.path))
     assertEquals(listOf(target), asked, "asked about where the link leads")
@@ -73,7 +97,7 @@ class FolderOpenerTest {
   @Test
   fun `a plain folder is handed over with its command`() = runTest {
     val launched = mutableListOf<Pair<FolderLaunch, File>>()
-    val opener = LaunchingFolderOpener(StandardTestDispatcher(testScheduler), "Mac OS X", { false }) { how, folder -> launched += how to folder }
+    val opener = LaunchingFolderOpener(StandardTestDispatcher(testScheduler), "Mac OS X", { plain }) { how, folder -> launched += how to folder }
     assertTrue(opener.open(home.path + "/"))
     assertEquals(listOf<Pair<FolderLaunch, File>>(command("open", home.path) to home), launched)
   }
@@ -81,7 +105,7 @@ class FolderOpenerTest {
   @Test
   fun `a folder that's gone, a file, or a relative path opens nothing`() = runTest {
     val launched = mutableListOf<FolderLaunch>()
-    val opener = LaunchingFolderOpener(StandardTestDispatcher(testScheduler), "Linux", { false }) { how, _ -> launched += how }
+    val opener = LaunchingFolderOpener(StandardTestDispatcher(testScheduler), "Linux", { plain }) { how, _ -> launched += how }
     assertFalse(opener.open(File(home, "gone").path))
     val file = File(home, "notes.txt").apply { writeText("hi") }
     assertFalse(opener.open(file.path))

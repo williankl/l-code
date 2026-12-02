@@ -18,45 +18,83 @@ import java.io.File
 @Inject
 internal class SystemFolderOpener(
   dispatchers: LemonadeCodeCoroutineDispatchers,
-) : FolderOpener by LaunchingFolderOpener(dispatchers.io, System.getProperty("os.name").orEmpty(), ::launch)
+) : FolderOpener by LaunchingFolderOpener(
+  io = dispatchers.io,
+  os = System.getProperty("os.name").orEmpty(),
+  opensInAnApp = MacFolderQuery::opensInAnApp,
+  launch = ::launch,
+)
 
 /**
- * Checks the folder is there, on [io], then hands it to [launch] with the command that opens it on
- * [os] (null where the desktop opens it instead; see [openFolderCommand]).
+ * Resolves the folder to its real, absolute path, checks it's there, on [io], then hands it to
+ * [launch] with how to open it on [os]; see [openFolder]. [opensInAnApp] is asked about the
+ * resolved folder on macOS only.
  */
 internal class LaunchingFolderOpener(
   private val io: CoroutineDispatcher,
   private val os: String,
-  private val launch: (command: List<String>?, folder: File) -> Unit,
+  private val opensInAnApp: (File) -> Boolean?,
+  private val launch: (FolderLaunch, File) -> Unit,
 ) : FolderOpener {
   override suspend fun open(path: String): Boolean = withContext(io) {
-    val folder = File(path)
-    if (!folder.isDirectory) return@withContext false
-    launch(openFolderCommand(os, folder.path), folder)
+    val folder = realFolder(path) ?: return@withContext false
+    launch(openFolder(os, folder.path) { opensInAnApp(folder) }, folder)
     true
   }
 }
 
 /**
- * The command that opens [folder] in [os]'s file manager; null where `java.awt.Desktop` opens it
- * instead. On Windows that is the shell's own Open (ShellExecute), which takes the path as it is:
- * Explorer's command line would split a folder's name at a comma. On macOS an application is a
- * folder too, and `open` would start it, so one is shown in its folder rather than run.
+ * The folder at [path] with every link in it followed, or null when there's none: a path that isn't
+ * absolute (it would be read against the app's own folder), one that can't be resolved, or a file.
  */
-internal fun openFolderCommand(os: String, folder: String): List<String>? = when {
-  os.startsWith("Mac") && folder.trimEnd('/').endsWith(".app", ignoreCase = true) -> listOf("open", "-R", folder)
-  os.startsWith("Mac") -> listOf("open", folder)
-  os.startsWith("Linux") -> listOf("xdg-open", folder)
-  else -> null
+internal fun realFolder(path: String): File? {
+  val file = File(path)
+  if (!file.isAbsolute) return null
+  val real = runCatching { file.toPath().toRealPath().toFile() }.getOrNull() ?: return null
+  return real.takeIf { it.isDirectory }
 }
 
-/** Runs [command], or where there's none, or it can't start, asks the desktop to open [folder]. */
-private fun launch(command: List<String>?, folder: File) {
-  val started = command != null &&
-    runCatching { ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start() }
-      .onFailure { System.err.println("Lemonade Code: couldn't run ${command.first()} to open $folder: ${it.message}") }
-      .isSuccess
-  if (!started) {
+/** How a folder is opened. */
+internal sealed interface FolderLaunch {
+  /** Run [command]; if it can't start and [orDesktop], ask `java.awt.Desktop` instead. */
+  data class Command(val command: List<String>, val orDesktop: Boolean) : FolderLaunch
+
+  /** Ask `java.awt.Desktop`, the system's own Open. */
+  data object Desktop : FolderLaunch
+}
+
+/**
+ * How to open [folder], a resolved path, in [os]'s file manager.
+ *
+ * - macOS: `open`, except for a folder [opensInAnApp] says `open` would hand to an app, like an
+ *   application, an Xcode project or an installer package, or one it can't tell about: that one is
+ *   shown in its folder (`open -R`), never run. `java.awt.Desktop` is never asked, since it would
+ *   run a package too.
+ * - Linux: `xdg-open`, or `java.awt.Desktop` where that can't start.
+ * - Windows and anything else: `java.awt.Desktop`. On Windows that's the shell's own Open
+ *   (ShellExecute), which takes the path as it is: Explorer's command line would split a folder's
+ *   name at a comma.
+ */
+internal fun openFolder(os: String, folder: String, opensInAnApp: () -> Boolean?): FolderLaunch = when {
+  os.startsWith("Mac") -> when (opensInAnApp()) {
+    false -> FolderLaunch.Command(listOf("open", folder), orDesktop = false)
+    true, null -> FolderLaunch.Command(listOf("open", "-R", folder), orDesktop = false)
+  }
+  os.startsWith("Linux") -> FolderLaunch.Command(listOf("xdg-open", folder), orDesktop = true)
+  else -> FolderLaunch.Desktop
+}
+
+/** Does what [how] says for [folder]. */
+private fun launch(how: FolderLaunch, folder: File) {
+  val started = when (how) {
+    FolderLaunch.Desktop -> false
+    is FolderLaunch.Command ->
+      runCatching { ProcessBuilder(how.command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start() }
+        .onFailure { System.err.println("Lemonade Code: couldn't run ${how.command.first()} to open $folder: ${it.message}") }
+        .isSuccess
+  }
+  val desktop = how == FolderLaunch.Desktop || (how is FolderLaunch.Command && how.orDesktop)
+  if (!started && desktop) {
     val _ = runCatching { Desktop.getDesktop().open(folder) }
       .onFailure { System.err.println("Lemonade Code: couldn't open $folder: ${it.message}") }
   }

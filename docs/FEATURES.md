@@ -409,7 +409,9 @@ or Esc goes back one step at a time, then closes settings.
 - **Close exited sessions:** a session whose shell exits closes by itself, and a toast names it.
   Off from the start. One with sub-sessions open under it waits until they're gone, and one that
   would leave a git worktree unused [asks first](#closing-a-worktrees-session), as closing it by
-  hand does. Sessions already exited when you turn it on close too.
+  hand does. Sessions already exited when you turn it on close too. A shell that ends within 5
+  seconds of starting is left exited so you can read why, which also keeps a broken shell rc from
+  closing every session as it comes back after a restart.
 - **Keep awake while sessions work:** while any session is working, your computer won't go to
   sleep and the screen won't dim or lock. Once nothing is working, both behave as usual again. While
   it's holding the computer awake, a tag in the top bar says so.

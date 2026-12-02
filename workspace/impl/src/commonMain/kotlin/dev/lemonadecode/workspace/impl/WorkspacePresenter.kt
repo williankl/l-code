@@ -144,6 +144,9 @@ public class WorkspacePresenter internal constructor(
     val lookingUp = remember { mutableStateSetOf<SessionId>() }
     // Exited sessions whose question about their worktree was cancelled: they stay, and aren't asked about again.
     val declined = remember { mutableSetOf<SessionId>() }
+    // When each open session was first seen, and first seen exited: one whose shell ended soon after starting stays.
+    val firstSeen = remember { mutableMapOf<SessionId, Long>() }
+    val exitedAt = remember { mutableMapOf<SessionId, Long>() }
 
     val selected = WorkspaceModelMapper.selectedSession(sessions, view)
     val selectedId = selected?.id
@@ -285,15 +288,35 @@ public class WorkspacePresenter internal constructor(
     fun everySession(): List<Session> = sessionService.sessions.value + sessionService.archived.value.flatMap { it.sessions }
 
     /**
+     * Whether the app may close [id] by itself now, judged by the services as they are rather than
+     * as last drawn: the switch is on, its shell has exited after running for at least
+     * [ShortLivedShellMillis], no sub-session is under it, and a question about it wasn't cancelled.
+     * A shell that dies at once, like every session restored with a broken shell rc, stays to be read.
+     */
+    fun closesByItself(id: SessionId): Boolean {
+      val all = sessionService.sessions.value
+      val started = firstSeen[id] ?: return false
+      val ended = exitedAt[id] ?: return false
+      return settingsService.settings.value.closeExitedSessions &&
+        ended - started >= ShortLivedShellMillis &&
+        id !in declined &&
+        all.any { it.id == id && it.status == SessionStatus.Exited } &&
+        all.none { it.parentId == id }
+    }
+
+    /**
      * Closes [id] and its sub-sessions, but first asks whether to delete the worktrees that
      * leaves with no session in them, if there are any. Outside git there are none to ask about,
      * unless the session's programs run in git while its agent works outside.
      * An archived session goes for good with those archived with it, the same way.
      *
      * [byItself] is the app closing a session whose shell exited: closed without asking, a toast
-     * says so, since nothing else would; when it asks, the answer is all it says.
+     * says so, since nothing else would; when it asks, the answer is all it says. It goes only if
+     * it still [closesByItself], before and after asking git: a sub-session started under it
+     * meanwhile, or the switch turned off, leaves it be.
      */
     fun requestClose(id: SessionId, byItself: Boolean = false) {
+      if (byItself && !closesByItself(id)) return
       val all = sessionService.sessions.value
       val shelved = sessionService.archived.value.firstOrNull { it.id == id }
       val session = all.firstOrNull { it.id == id } ?: shelved?.session ?: return
@@ -301,7 +324,8 @@ public class WorkspacePresenter internal constructor(
       val closing = doomed.map { it.id }.toSet()
       fun closeNow() {
         close(id)
-        if (byItself) showToast(Res.string.session_exited_closed.asLemonadeCodeString(session.displayName))
+        // A warning still up outranks it, as with a copied selection: the warning may be all that reaches you.
+        if (byItself && (view.toast == null || !view.toastWarning)) showToast(Res.string.session_exited_closed.asLemonadeCodeString(session.displayName))
       }
       if (doomed.none { it.repositoryRoot != null || it.processDirectory != null }) return closeNow()
       if (!lookingUp.add(id)) return
@@ -316,6 +340,8 @@ public class WorkspacePresenter internal constructor(
         val now = everySession()
         val stillThere = if (shelved != null) sessionService.archived.value.any { it.id == id } else sessionService.sessions.value.any { it.id == id }
         if (!stillThere) return@launch
+        // Things may have changed while git was asked: the effect looks again when they do.
+        if (byItself && !closesByItself(id)) return@launch
         // A question asked by hand meanwhile stays: this one comes again once it's answered.
         if (byItself && view.closing != null) return@launch
         val unused = ClosingSessions.leftUnused(found, staying = now.filterNot { it.id in closing })
@@ -330,15 +356,22 @@ public class WorkspacePresenter internal constructor(
     // Settings › Sessions › Close exited sessions: a session whose shell has exited closes the way
     // closing it by hand does, once no sub-session is left under it, and one question at a time:
     // none while the dialog is up or a lookup runs. Those already exited when it's turned on go too.
+    // When each session started and exited is noted whether it's on or off.
     val closeExited = settings.closeExitedSessions
     val asking = view.closing != null || lookingUp.isNotEmpty()
     LaunchedEffect(closeExited, sessions, asking) {
-      declined.retainAll(sessions.map { it.id }.toSet())
-      if (!closeExited || asking) return@LaunchedEffect
-      val exited = sessions.firstOrNull { session ->
-        session.status == SessionStatus.Exited && session.id !in declined && sessions.none { it.parentId == session.id }
+      val now = clock.nowMillis()
+      sessions.forEach { session ->
+        firstSeen.getOrPut(session.id) { now }
+        if (session.status == SessionStatus.Exited) exitedAt.getOrPut(session.id) { now }
       }
-      if (exited != null) requestClose(exited.id, byItself = true)
+      // A session that left, closed or archived, starts afresh if it comes back under the same id.
+      val open = sessions.map { it.id }.toSet()
+      declined.retainAll(open)
+      firstSeen.keys.retainAll(open)
+      exitedAt.keys.retainAll(open)
+      if (!closeExited || asking) return@LaunchedEffect
+      sessionService.sessions.value.firstOrNull { closesByItself(it.id) }?.let { requestClose(it.id, byItself = true) }
     }
 
     val eventSink: (WorkspaceEvent) -> Unit = remember {
@@ -629,15 +662,20 @@ public class WorkspacePresenter internal constructor(
           WorkspaceEvent.CloseSelectedSession -> current?.let { requestClose(it.id) }
           is WorkspaceEvent.CloseSession -> requestClose(SessionId(event.sessionId))
           is WorkspaceEvent.ConfirmCloseSession -> view.closing?.let { closing ->
-            // The sessions go first, so no shell is left in a folder about to be deleted, and
-            // before the dialog does, so closing exited sessions never sees this one with no dialog up.
+            // The sessions go first, so no shell is left in a folder about to be deleted. They also go
+            // before the dialog: where each state write is composed on its own, as in the tests, the
+            // other order lets closing exited sessions see this one still exited with no dialog up,
+            // and ask again. The app composes both writes in one frame, where the order doesn't matter.
             close(closing.sessionId)
             update { it.copy(closing = null) }
             if (event.deleteWorktrees) deleteWorktrees(closing.worktrees)
           }
           WorkspaceEvent.CancelCloseSession -> {
-            // Kept while exited: closing exited sessions leaves it be from now on.
-            view.closing?.sessionId?.takeIf { id -> sessionService.sessions.value.any { it.id == id && it.status == SessionStatus.Exited } }?.let(declined::add)
+            // Kept while exited with closing exited sessions on: it leaves this one be from now on.
+            // Cancelled with it off, it's a hand close like any other, and turning it on still closes it.
+            val keptExited = settingsService.settings.value.closeExitedSessions &&
+              sessionService.sessions.value.any { it.id == view.closing?.sessionId && it.status == SessionStatus.Exited }
+            if (keptExited) view.closing?.sessionId?.let(declined::add)
             update { it.copy(closing = null) }
           }
 
@@ -1202,6 +1240,13 @@ private fun DeviceKeyModel.toDomain(): DeviceKey = when (this) {
 
 /** How long a toast stays up, as in the design. */
 internal const val ToastMillis: Long = 2_200
+
+/**
+ * A shell that exits sooner than this after its session appears is left exited, not closed by
+ * itself: a shell rc that fails would otherwise close every session as it's restored, and the
+ * saved sessions with them. A session first seen already exited counts as one of these.
+ */
+internal const val ShortLivedShellMillis: Long = 5_000
 
 /** Hides the toast after [ToastMillis]; a newer toast starts the wait again. */
 private class ToastTimer {

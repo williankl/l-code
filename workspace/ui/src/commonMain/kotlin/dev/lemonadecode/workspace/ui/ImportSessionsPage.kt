@@ -59,7 +59,7 @@ import org.jetbrains.compose.resources.stringResource
 private val ImportListMaxHeight = 440.dp
 
 /**
- * Settings › Import sessions: each tool Lemonade Code can import from, with the sessions it has to
+ * Settings › Sessions › Import sessions: each tool Lemonade Code can import from, with the sessions it has to
  * tick, or why there are none, and a button to bring the ticked ones over.
  */
 @Composable

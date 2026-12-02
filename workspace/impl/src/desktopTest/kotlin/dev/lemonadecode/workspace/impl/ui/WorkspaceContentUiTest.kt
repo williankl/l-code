@@ -336,17 +336,39 @@ class WorkspaceContentUiTest {
   }
 
   @Test
-  fun `the settings list opens each item on its own page`() = show(WorkspaceShowcase.SettingsList) {
+  fun `the settings list opens each group on its own page`() = show(WorkspaceShowcase.SettingsList) {
     onNodeWithText("1.9.0 available").assertExists()
-    expect(WorkspaceEvent.OpenSettingsPage(SettingsPage.Appearance)) { onNodeWithText("Appearance").performClick() }
-    expect(WorkspaceEvent.OpenSettingsPage(SettingsPage.Language)) { onNodeWithText("Language").performClick() }
-    expect(WorkspaceEvent.OpenSettingsPage(SettingsPage.CopyOnSelect)) { onNodeWithText("Copy on select").performClick() }
-    expect(WorkspaceEvent.OpenSettingsPage(SettingsPage.KeepAwake)) { onNodeWithText("Keep awake while sessions work").performClick() }
-    expect(WorkspaceEvent.OpenSettingsPage(SettingsPage.Sounds)) { onNodeWithText("Sounds").performClick() }
+    expect(WorkspaceEvent.OpenSettingsPage(SettingsPage.General)) { onNodeWithText("General").performClick() }
+    expect(WorkspaceEvent.OpenSettingsPage(SettingsPage.Sessions)) { onNodeWithText("Sessions").performClick() }
+    // The terminal's own tab says Terminal too.
+    expect(WorkspaceEvent.OpenSettingsPage(SettingsPage.Terminal)) { onNode(hasText("Terminal") and hasText("All off")).performClick() }
     expect(WorkspaceEvent.OpenSettingsPage(SettingsPage.Plugins)) { onNodeWithText("Plugins").performClick() }
     expect(WorkspaceEvent.OpenSettingsPage(SettingsPage.Updates)) { onNodeWithText("Updates").performClick() }
-    onNode(hasText("Import sessions") and hasText("herdr")).assertExists()
-    expect(WorkspaceEvent.OpenSettingsPage(SettingsPage.ImportSessions)) { onNodeWithText("Import sessions").performClick() }
+    // Five rows: what used to have one of its own is now inside a group.
+    onNodeWithText("Language").assertDoesNotExist()
+    onNodeWithText("Import sessions").assertDoesNotExist()
+    onNodeWithText("Keep awake while sessions work").assertDoesNotExist()
+  }
+
+  @Test
+  fun `each group's row shows its value`() {
+    show(WorkspaceShowcase.SettingsList) {
+      onNode(hasText("General") and hasText("Dark · Match system")).assertExists()
+      // Closing exited sessions and sounds are on, keep awake and copy on select off.
+      onNode(hasText("Sessions") and hasText("2 on")).assertExists()
+      onNode(hasText("Terminal") and hasText("All off")).assertExists()
+      onNode(hasText("Plugins") and hasText("Mobile on")).assertExists()
+    }
+    show(WorkspaceShowcase.SettingsList, edit = { model ->
+      model.copy(settings = model.settings.copy(theme = ThemeOption.Light, language = LanguageOption.German, keepAwake = true, copyOnSelect = true))
+    }) {
+      onNode(hasText("General") and hasText("Light · Deutsch")).assertExists()
+      onNode(hasText("Sessions") and hasText("3 on")).assertExists()
+      onNode(hasText("Terminal") and hasText("1 on")).assertExists()
+    }
+    show(WorkspaceShowcase.SettingsList, edit = { it.copy(settings = it.settings.copy(statusSounds = false, closeExitedSessions = false)) }) {
+      onNode(hasText("Sessions") and hasText("All off")).assertExists()
+    }
   }
 
   @Test
@@ -366,55 +388,49 @@ class WorkspaceContentUiTest {
   }
 
   @Test
-  fun `a settings page goes back to the list`() = show(WorkspaceShowcase.SettingsPlugins) {
-    expect(WorkspaceEvent.SettingsBack) { onNodeWithContentDescription("Back").performClick() }
-  }
-
-  @Test
-  fun `the appearance page changes the theme`() = show(WorkspaceShowcase.SettingsList, edit = { it.copy(settings = it.settings.copy(page = SettingsPage.Appearance)) }) {
-    expect(WorkspaceEvent.SetTheme(ThemeOption.Light)) { onNodeWithText("Light").performClick() }
-  }
-
-  @Test
-  fun `the appearance page turns animations off`() = show(WorkspaceShowcase.SettingsList, edit = { it.copy(settings = it.settings.copy(page = SettingsPage.Appearance)) }) {
-    expect(WorkspaceEvent.SetAnimations(false)) { onNode(isToggleable()).performClick() }
-  }
-
-  @Test
-  fun `the keep awake page turns it off`() = show(WorkspaceShowcase.SettingsOpen, edit = { it.copy(settings = it.settings.copy(page = SettingsPage.KeepAwake)) }) {
-    expect(WorkspaceEvent.SetKeepAwake(false)) { onNode(isToggleable()).performClick() }
-  }
-
-  @Test
-  fun `the sounds row says whether they're on`() {
-    show(WorkspaceShowcase.SettingsList) { onNode(hasText("Sounds") and hasText("On")).assertExists() }
-    show(WorkspaceShowcase.SettingsList, edit = { it.copy(settings = it.settings.copy(statusSounds = false)) }) {
-      onNode(hasText("Sounds") and hasText("Off")).assertExists()
+  fun `a settings page goes back a step`() {
+    show(WorkspaceShowcase.SettingsPlugins) {
+      expect(WorkspaceEvent.SettingsBack) { onNodeWithContentDescription("Back").performClick() }
+    }
+    show(WorkspaceShowcase.SettingsGeneral, edit = { it.copy(settings = it.settings.copy(page = SettingsPage.Language)) }) {
+      expect(WorkspaceEvent.SettingsBack) { onNodeWithContentDescription("Back").performClick() }
     }
   }
 
   @Test
-  fun `the sounds page turns them off and plays each one`() = show(WorkspaceShowcase.SettingsSounds) {
+  fun `the general page changes the theme, turns animations off and opens Language`() = show(WorkspaceShowcase.SettingsGeneral) {
+    expect(WorkspaceEvent.SetTheme(ThemeOption.Light)) { onNodeWithText("Light").performClick() }
+    expect(WorkspaceEvent.SetAnimations(false)) { onNode(isToggleable() and hasText("Animations")).performClick() }
+    onNode(hasText("Language") and hasText("Match system")).assertExists()
+    expect(WorkspaceEvent.OpenSettingsPage(SettingsPage.Language)) { onNodeWithText("Language").performClick() }
+  }
+
+  @Test
+  fun `the sessions page turns closing exited sessions off, keep awake on and sounds off, plays each one and opens Import sessions`() = show(WorkspaceShowcase.SettingsSessions) {
+    onNodeWithText("A session closes by itself once its shell exits", substring = true).assertExists()
+    expect(WorkspaceEvent.SetCloseExitedSessions(false)) { onNode(isToggleable() and hasText("Close exited sessions")).performClick() }
     onNodeWithText("Plays a ding when an agent in any session finishes", substring = true).assertExists()
-    expect(WorkspaceEvent.SetStatusSounds(false)) { onNode(isToggleable()).performClick() }
+    onNodeWithText("Off · this computer can sleep").assertExists()
+    expect(WorkspaceEvent.SetKeepAwake(true)) { onNode(isToggleable() and hasText("Keep awake while sessions work")).performClick() }
+    expect(WorkspaceEvent.SetStatusSounds(false)) { onNode(isToggleable() and hasText("Sounds")).performClick() }
     val play = onAllNodesWithText("Play")
     play.assertCountEquals(2)
     expect(WorkspaceEvent.PlayStatusSound(StatusSound.Finished)) { play[0].performClick() }
     expect(WorkspaceEvent.PlayStatusSound(StatusSound.NeedsInput)) { play[1].performClick() }
+    onNode(hasText("Import sessions") and hasText("herdr")).assertExists()
+    expect(WorkspaceEvent.OpenSettingsPage(SettingsPage.ImportSessions)) { onNodeWithText("Import sessions").performClick() }
   }
 
   @Test
-  fun `the copy on select row says whether it's on`() {
-    show(WorkspaceShowcase.SettingsList) { onNode(hasText("Copy on select") and hasText("Off")).assertExists() }
-    show(WorkspaceShowcase.SettingsList, edit = { it.copy(settings = it.settings.copy(copyOnSelect = true)) }) {
-      onNode(hasText("Copy on select") and hasText("On")).assertExists()
-    }
+  fun `the sessions page says keep awake is holding the computer up`() = show(WorkspaceShowcase.SettingsOpen, edit = { it.copy(settings = it.settings.copy(page = SettingsPage.Sessions)) }) {
+    onNodeWithText("Keeping awake now", substring = true).assertExists()
+    expect(WorkspaceEvent.SetKeepAwake(false)) { onNode(isToggleable() and hasText("Keep awake while sessions work")).performClick() }
   }
 
   @Test
-  fun `the copy on select page turns it on`() = show(WorkspaceShowcase.SettingsList, edit = { it.copy(settings = it.settings.copy(page = SettingsPage.CopyOnSelect)) }) {
+  fun `the terminal page turns copy on select on`() = show(WorkspaceShowcase.SettingsTerminal) {
     onNodeWithText("Selecting text in the terminal copies it right away", substring = true).assertExists()
-    expect(WorkspaceEvent.SetCopyOnSelect(true)) { onNode(isToggleable()).performClick() }
+    expect(WorkspaceEvent.SetCopyOnSelect(true)) { onNode(isToggleable() and hasText("Copy on select")).performClick() }
   }
 
   @Test

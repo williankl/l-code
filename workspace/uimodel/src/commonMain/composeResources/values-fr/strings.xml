@@ -5,7 +5,6 @@
   <string name="sessions_collapse">Réduire les sessions</string>
   <string name="sessions_expand">Développer les sessions</string>
   <string name="settings_title">Paramètres</string>
-  <string name="settings_appearance">Apparence</string>
   <string name="theme_dark">Sombre</string>
   <string name="theme_light">Clair</string>
   <string name="theme_system">Système</string>
@@ -14,6 +13,8 @@
   <string name="copy_on_select_title">Copier à la sélection</string>
   <string name="copy_on_select_description">Le texte sélectionné dans le terminal est copié aussitôt, sans l’indentation commune à ses lignes. La copie au clavier laisse aussi cette indentation de côté.</string>
   <string name="terminal_selection_copied">Sélection copiée</string>
+  <string name="close_exited_title">Fermer les sessions terminées</string>
+  <string name="close_exited_description">Une session se ferme d’elle-même quand son shell se termine et qu’aucune sous-session ne reste en dessous. Si cela laisse un worktree sans aucune session, la question est posée d’abord. Si un shell se termine dans ses 5 premières secondes, la session reste, pour que vous puissiez lire pourquoi.</string>
   <string name="keep_awake_title">Rester éveillé tant que des sessions travaillent</string>
   <string name="keep_awake_description">Empêche cet ordinateur de se mettre en veille, et son écran de s’assombrir ou de se verrouiller, tant qu’une session travaille.</string>
   <string name="keep_awake_tag">Éveil maintenu · %1$d en cours</string>
@@ -25,14 +26,23 @@
   </plurals>
   <string name="keep_awake_idle">Activé · aucune session en cours, veille autorisée</string>
 
+  <!-- The settings list: its groups, and how many of a group's switches are on. -->
+  <string name="settings_general">Général</string>
+  <string name="settings_sessions">Sessions</string>
+  <string name="settings_terminal">Terminal</string>
+  <plurals name="settings_switches_on">
+    <item quantity="one">%1$d activé</item>
+    <item quantity="many">%1$d activés</item>
+    <item quantity="other">%1$d activés</item>
+  </plurals>
+  <string name="settings_all_off">Tout désactivé</string>
   <string name="settings_back">Retour</string>
   <string name="settings_language">Langue</string>
   <string name="settings_plugins">Extensions</string>
   <string name="settings_updates">Mises à jour</string>
-  <string name="value_on">Activé</string>
   <string name="value_off">Désactivé</string>
 
-  <!-- Settings › Language. Each language's own name is shown as is; these are the names in this language. -->
+  <!-- Settings › General › Language. Each language's own name is shown as is; these are the names in this language. -->
   <string name="language_match_system">Langue du système</string>
   <string name="language_english">Anglais</string>
   <string name="language_german">Allemand</string>
@@ -41,7 +51,7 @@
   <string name="language_portuguese">Portugais</string>
   <string name="language_slovak">Slovaque</string>
 
-  <!-- Settings › Sounds. Play uses preview_play. -->
+  <!-- Settings › Sessions › Sounds. Play uses preview_play. -->
   <string name="settings_sounds">Sons</string>
   <string name="sounds_description">Joue un tintement quand l’agent d’une session a terminé, et un double tintement quand il vous attend.</string>
   <string name="sounds_finished">Agent terminé</string>
@@ -235,6 +245,7 @@
   <string name="session_archive_detail">L’arrête et la garde dans Archivées</string>
   <string name="session_archive_action">Archiver la session</string>
   <string name="session_archived">%1$s archivée</string>
+  <string name="session_exited_closed">%1$s s’est terminée et a été fermée</string>
   <string name="archived_title">Archivées</string>
   <string name="archived_show">Afficher les sessions archivées</string>
   <string name="archived_hide">Masquer les sessions archivées</string>

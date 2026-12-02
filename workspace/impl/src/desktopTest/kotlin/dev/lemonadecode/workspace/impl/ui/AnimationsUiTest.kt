@@ -25,7 +25,7 @@ class AnimationsUiTest {
   @Test
   fun `a closed settings popover fades out with animations on`() = closing(
     showcase = WorkspaceShowcase.SettingsList,
-    text = "Keep awake while sessions work",
+    text = "Plugins",
     animations = true,
     close = { it.copy(settings = it.settings.copy(open = false)) },
   )
@@ -33,7 +33,7 @@ class AnimationsUiTest {
   @Test
   fun `a closed settings popover is gone at once with animations off`() = closing(
     showcase = WorkspaceShowcase.SettingsList,
-    text = "Keep awake while sessions work",
+    text = "Plugins",
     animations = false,
     close = { it.copy(settings = it.settings.copy(open = false)) },
   )

@@ -18,6 +18,7 @@ import dev.lemonadecode.domain.session.Session
 import dev.lemonadecode.domain.session.SessionId
 import dev.lemonadecode.domain.session.SessionPlacement
 import dev.lemonadecode.domain.session.SourceScan
+import dev.lemonadecode.domain.session.SubSessionLocation
 import dev.lemonadecode.domain.settings.AppLanguage
 import dev.lemonadecode.domain.settings.ThemePreference
 import dev.lemonadecode.domain.update.AppRelease
@@ -65,6 +66,7 @@ import dev.lemonadecode.workspace.strings.recording_saved
 import dev.lemonadecode.workspace.strings.recording_saved_device_gone
 import dev.lemonadecode.workspace.strings.recording_saved_toast
 import dev.lemonadecode.workspace.strings.session_archived
+import dev.lemonadecode.workspace.strings.session_exited_closed
 import dev.lemonadecode.workspace.strings.session_path_copied
 import dev.lemonadecode.workspace.strings.size_gigabytes
 import dev.lemonadecode.workspace.strings.terminal_selection_copied
@@ -112,6 +114,7 @@ import dev.lemonadecode.workspace.uimodel.WorktreeBranchModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -130,6 +133,9 @@ class WorkspacePresenterTest {
   private val mobile = FakeMobileService()
   private val sounds = FakeSoundPlayer()
   private val imports = FakeSessionImportService()
+
+  /** What the presenter's clock says; tests move it on by hand. */
+  private var now: Long = Now
   private val presenter = WorkspacePresenter(
     sessions,
     reviews,
@@ -141,7 +147,7 @@ class WorkspacePresenterTest {
     mobile,
     sounds,
     imports,
-  ) { Now }
+  ) { now }
 
   private fun withSession() {
     sessions.setSessions(listOf(ShowcaseFixtures.session("ar", "api-ratelimit")))
@@ -332,13 +338,30 @@ class WorkspacePresenterTest {
   }
 
   @Test
-  fun `each settings item opens its own page, and Esc goes back to the list, then closes`() = runTest {
+  fun `each settings group opens its own page, and Esc goes back to the list, then closes`() = runTest {
     presenter.test {
       awaitItem().eventSink(WorkspaceEvent.ToggleSettings)
       val list = awaitItemWhere { it.settings.open }
       assertEquals(SettingsPage.List, list.settings.page)
-      list.eventSink(WorkspaceEvent.OpenSettingsPage(SettingsPage.Language))
+      list.eventSink(WorkspaceEvent.OpenSettingsPage(SettingsPage.Terminal))
+      awaitItemWhere { it.settings.page == SettingsPage.Terminal }.eventSink(WorkspaceEvent.SettingsBack)
+      awaitItemWhere { it.settings.page == SettingsPage.List && it.settings.open }.eventSink(WorkspaceEvent.SettingsBack)
+      awaitItemWhere { !it.settings.open }
+    }
+  }
+
+  @Test
+  fun `a page inside a group goes back to its group, then the list, then closes`() = runTest {
+    presenter.test {
+      awaitItem().eventSink(WorkspaceEvent.ToggleSettings)
+      awaitItemWhere { it.settings.open }.eventSink(WorkspaceEvent.OpenSettingsPage(SettingsPage.General))
+      awaitItemWhere { it.settings.page == SettingsPage.General }.eventSink(WorkspaceEvent.OpenSettingsPage(SettingsPage.Language))
       awaitItemWhere { it.settings.page == SettingsPage.Language }.eventSink(WorkspaceEvent.SettingsBack)
+      awaitItemWhere { it.settings.page == SettingsPage.General }.eventSink(WorkspaceEvent.SettingsBack)
+      awaitItemWhere { it.settings.page == SettingsPage.List }.eventSink(WorkspaceEvent.OpenSettingsPage(SettingsPage.Sessions))
+      awaitItemWhere { it.settings.page == SettingsPage.Sessions }.eventSink(WorkspaceEvent.OpenSettingsPage(SettingsPage.ImportSessions))
+      awaitItemWhere { it.settings.page == SettingsPage.ImportSessions }.eventSink(WorkspaceEvent.SettingsBack)
+      awaitItemWhere { it.settings.page == SettingsPage.Sessions }.eventSink(WorkspaceEvent.SettingsBack)
       awaitItemWhere { it.settings.page == SettingsPage.List && it.settings.open }.eventSink(WorkspaceEvent.SettingsBack)
       awaitItemWhere { !it.settings.open }
     }
@@ -1501,6 +1524,490 @@ class WorkspacePresenterTest {
       assertEquals(null, asking.sessions.menu, "the menu gives way to the dialog")
       assertEquals(worktreeDialog, asking.closeSession)
       assertEquals(emptyList(), sessions.closed)
+    }
+  }
+
+  private val exited = dev.lemonadecode.domain.session.SessionStatus.Exited
+
+  private suspend fun closeExitedSessions() = settings.update { it.copy(closeExitedSessions = true) }
+
+  /** Three sessions side by side, none in git, so each closes in the same breath it's asked to. */
+  private fun withRow() {
+    sessions.setSessions(listOf("one", "two", "three").map { ShowcaseFixtures.session(it, it).copy(repositoryRoot = null) })
+  }
+
+  /**
+   * Lets the shells seen so far run long enough that one exiting now is closed by itself, rather
+   * than kept as one that died at once.
+   */
+  private fun TestScope.runLong() {
+    testScheduler.advanceUntilIdle()
+    now += ShortLivedShellMillis
+  }
+
+  /** api-ratelimit, then sub-4 in a worktree of its own, then sub-2 in another: sub-4 is listed first. */
+  private val otherWorktree = LinkedWorktree(path = "${ShowcaseFixtures.Repo}.worktrees/sub-4", branch = "feat/rate-limit-sub-4", mainCheckout = ShowcaseFixtures.Repo, hasChanges = false)
+
+  private fun withTwoWorktrees() {
+    val sub4 = inWorktree("s4", "sub-4").copy(workingDirectory = otherWorktree.path, repositoryRoot = otherWorktree.path, branch = otherWorktree.branch)
+    sessions.setSessions(listOf(ShowcaseFixtures.session("ar", "api-ratelimit"), sub4, inWorktree("s2", "sub-2")))
+    sessions.worktrees = listOf(worktree, otherWorktree)
+  }
+
+  @Test
+  fun `close exited sessions is off at first, and turning it on is saved`() = runTest {
+    withSession()
+    presenter.test {
+      val model = awaitItem()
+      assertFalse(model.settings.closeExitedSessions)
+      model.eventSink(WorkspaceEvent.SetCloseExitedSessions(true))
+      awaitItemWhere { it.settings.closeExitedSessions }
+      assertEquals(true, settings.settings.value.closeExitedSessions)
+    }
+  }
+
+  @Test
+  fun `with close exited sessions off, a session whose shell exits stays`() = runTest {
+    withFamily()
+    presenter.test {
+      awaitItem()
+      runLong()
+      sessions.setStatus(SessionId("cf"), exited)
+      sessions.setStatus(SessionId("d2"), exited)
+      testScheduler.advanceUntilIdle()
+      assertEquals(emptyList(), sessions.closed)
+      assertEquals(4, expectMostRecentItem().sessions.tiles.size)
+    }
+  }
+
+  @Test
+  fun `a session whose shell exits closes by itself, and a toast names it`() = runTest {
+    withFamily()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      runLong()
+      // Outside git: it closes at once.
+      sessions.setStatus(SessionId("cf"), exited)
+      val closed = awaitItemWhere { it.toast != null }
+      assertEquals(listOf(SessionId("cf")), sessions.closed)
+      assertEquals(Res.string.session_exited_closed.asLemonadeCodeString("checkout-flake"), closed.toast)
+
+      // In git: once git says it leaves no worktree unused.
+      sessions.setStatus(SessionId("d2"), exited)
+      val again = awaitItemWhere { it.toast == Res.string.session_exited_closed.asLemonadeCodeString("atomic-refill") }
+      assertEquals(listOf(SessionId("cf"), SessionId("d2")), sessions.closed)
+      assertEquals(null, again.closeSession)
+    }
+  }
+
+  @Test
+  fun `a shell that dies soon after its session starts is left exited, one that ran longer closes`() = runTest {
+    withFamily()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      now += ShortLivedShellMillis - 1
+      sessions.setStatus(SessionId("cf"), exited)
+      testScheduler.advanceUntilIdle()
+      assertEquals(emptyList(), sessions.closed, "its output stays to be read")
+
+      now += 1
+      sessions.setStatus(SessionId("d2"), exited)
+      awaitItemWhere { it.toast == Res.string.session_exited_closed.asLemonadeCodeString("atomic-refill") }
+      assertEquals(listOf(SessionId("d2")), sessions.closed)
+      assertTrue(sessions.sessions.value.any { it.id == SessionId("cf") }, "the short-lived one is still there")
+
+      // Closing it by hand works as always.
+      expectMostRecentItem().eventSink(WorkspaceEvent.CloseSession("cf"))
+      assertEquals(listOf(SessionId("d2"), SessionId("cf")), sessions.closed)
+    }
+  }
+
+  @Test
+  fun `a restore where every shell dies at once leaves every session listed`() = runTest {
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      runLong()
+      // The saved sessions come back, and a broken shell rc ends each one as it starts: some are
+      // first seen running, some already exited.
+      withFamily()
+      sessions.setStatus(SessionId("ar"), exited)
+      sessions.setStatus(SessionId("r1"), exited)
+      sessions.setSessions(sessions.sessions.value.map { it.copy(status = exited) })
+      testScheduler.advanceUntilIdle()
+
+      // Long after, with the switch turned off and on again, they're still there.
+      now += 10 * ShortLivedShellMillis
+      settings.update { it.copy(closeExitedSessions = false) }
+      testScheduler.advanceUntilIdle()
+      settings.update { it.copy(closeExitedSessions = true) }
+      testScheduler.advanceUntilIdle()
+      assertEquals(emptyList(), sessions.closed)
+      assertEquals(listOf("ar", "r1", "d2", "cf"), expectMostRecentItem().sessions.tiles.map { it.id })
+    }
+  }
+
+  @Test
+  fun `the toast that a session closed doesn't replace a warning still up`() = runTest {
+    withFamily()
+    closeExitedSessions()
+    settings.update { it.copy(mobilePlugin = true) }
+    mobile.setDevices(ShowcaseDevices.connected)
+    val pixel = ShowcaseDevices.pixel.id
+    val warning = Res.string.recording_low_space_toast.asLemonadeCodeString(Res.string.size_gigabytes.asLemonadeCodeString(1), "Pixel 8")
+    presenter.test {
+      awaitItem()
+      runLong()
+      mobile.recordings.value = mapOf(pixel to ScreenRecording.Recording(Now))
+      mobile.recordings.value = mapOf(pixel to ScreenRecording.Recording(Now, spaceLeft = 1_600_000_000L))
+      awaitItemWhere { it.toast == warning }
+      sessions.setStatus(SessionId("cf"), exited)
+      val closed = awaitItemWhere { it.sessions.tiles.none { tile -> tile.id == "cf" } }
+      assertEquals(listOf(SessionId("cf")), sessions.closed)
+      assertEquals(warning, closed.toast)
+    }
+  }
+
+  @Test
+  fun `a session that exits with sub-sessions open stays exited until they're gone, then closes`() = runTest {
+    withFamily()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      runLong()
+      sessions.setStatus(SessionId("r1"), exited)
+      testScheduler.advanceUntilIdle()
+      assertEquals(emptyList(), sessions.closed, "exit in a parent never ends what runs under it")
+
+      expectMostRecentItem().eventSink(WorkspaceEvent.CloseSession("d2"))
+      val closed = awaitItemWhere { it.toast == Res.string.session_exited_closed.asLemonadeCodeString("review-1") }
+      assertEquals(listOf(SessionId("d2"), SessionId("r1")), sessions.closed)
+      assertEquals(listOf("ar", "cf"), closed.sessions.tiles.map { it.id })
+    }
+  }
+
+  @Test
+  fun `a sub-session started while git is asked about an exited session keeps both`() = runTest {
+    withWorktree()
+    closeExitedSessions()
+    val lookup = CompletableDeferred<Unit>()
+    sessions.worktreeOfGates[SessionId("s2")] = lookup
+    presenter.test {
+      awaitItem()
+      runLong()
+      sessions.setStatus(SessionId("s2"), exited)
+      testScheduler.advanceUntilIdle()
+      val started = assertIs<LemonadeCodeResult.Success<SessionId>>(sessions.startSubSession(SessionId("s2"), SubSessionLocation.SameFolder))
+
+      lookup.complete(Unit)
+      testScheduler.advanceUntilIdle()
+      assertEquals(emptyList(), sessions.closed)
+      val after = expectMostRecentItem()
+      assertEquals(listOf("ar", "s2", started.value.value), after.sessions.tiles.map { it.id })
+      assertEquals(null, after.closeSession, "nothing asks about it while something runs under it")
+    }
+  }
+
+  @Test
+  fun `an exited session that would leave its worktree unused asks first, and keeping it closes with no toast`() = runTest {
+    withWorktree()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      runLong()
+      sessions.setStatus(SessionId("s2"), exited)
+      val asking = awaitItemWhere { it.closeSession != null }
+      assertEquals(worktreeDialog, asking.closeSession)
+      assertEquals(emptyList(), sessions.closed, "nothing closes before the answer")
+
+      asking.eventSink(WorkspaceEvent.ConfirmCloseSession(deleteWorktrees = false))
+      val closed = awaitItemWhere { it.closeSession == null && it.sessions.tiles.size == 1 }
+      assertEquals(listOf(SessionId("s2")), sessions.closed)
+      assertEquals(emptyList(), sessions.removedWorktrees)
+      assertEquals(null, closed.toast)
+    }
+  }
+
+  @Test
+  fun `deleting the worktree of an exited session says only that the worktree went`() = runTest {
+    withWorktree()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      runLong()
+      sessions.setStatus(SessionId("s2"), exited)
+      awaitItemWhere { it.closeSession != null }.eventSink(WorkspaceEvent.ConfirmCloseSession(deleteWorktrees = true))
+      val deleted = awaitItemWhere { it.toast != null }
+      assertEquals(listOf(SessionId("s2")), sessions.closed)
+      assertEquals(Res.string.worktree_deleted.asLemonadeCodeString("~/code/storefront.worktrees/sub-2"), deleted.toast)
+    }
+  }
+
+  @Test
+  fun `cancelling keeps an exited session, and it isn't asked about again`() = runTest {
+    withWorktree()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      runLong()
+      sessions.setStatus(SessionId("s2"), exited)
+      awaitItemWhere { it.closeSession != null }.eventSink(WorkspaceEvent.CancelCloseSession)
+      awaitItemWhere { it.closeSession == null }
+
+      // The sessions change again, and the switch goes off and on: still not asked.
+      sessions.setStatus(ar, dev.lemonadecode.domain.session.SessionStatus.Working)
+      settings.update { it.copy(closeExitedSessions = false) }
+      testScheduler.advanceUntilIdle()
+      settings.update { it.copy(closeExitedSessions = true) }
+      testScheduler.advanceUntilIdle()
+      val after = expectMostRecentItem()
+      assertEquals(null, after.closeSession)
+      assertEquals(listOf("ar", "s2"), after.sessions.tiles.map { it.id })
+      assertEquals(emptyList(), sessions.closed)
+
+      // Closing it by hand still asks.
+      after.eventSink(WorkspaceEvent.CloseSession("s2"))
+      assertEquals(worktreeDialog, awaitItemWhere { it.closeSession != null }.closeSession)
+    }
+  }
+
+  @Test
+  fun `cancelling a hand close of an exited session with the switch off doesn't keep it from closing once it's on`() = runTest {
+    withWorktree()
+    presenter.test {
+      awaitItem()
+      runLong()
+      sessions.setStatus(SessionId("s2"), exited)
+      testScheduler.advanceUntilIdle()
+      expectMostRecentItem().eventSink(WorkspaceEvent.CloseSession("s2"))
+      awaitItemWhere { it.closeSession != null }.eventSink(WorkspaceEvent.CancelCloseSession)
+      awaitItemWhere { it.closeSession == null }.eventSink(WorkspaceEvent.SetCloseExitedSessions(true))
+      assertEquals(worktreeDialog, awaitItemWhere { it.closeSession != null }.closeSession)
+    }
+  }
+
+  @Test
+  fun `a declined session that's archived and restored is handled again when it exits again`() = runTest {
+    withWorktree()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      runLong()
+      sessions.setStatus(SessionId("s2"), exited)
+      awaitItemWhere { it.closeSession != null }.eventSink(WorkspaceEvent.CancelCloseSession)
+      awaitItemWhere { it.closeSession == null }.eventSink(WorkspaceEvent.ArchiveSession("s2"))
+      awaitItemWhere { it.sessions.archived != null }.eventSink(WorkspaceEvent.RestoreArchivedSession("s2"))
+      // Back under the same id, in a fresh shell.
+      awaitItemWhere { model -> model.sessions.tiles.any { it.id == "s2" } }
+      runLong()
+      sessions.setStatus(SessionId("s2"), exited)
+      assertEquals(worktreeDialog, awaitItemWhere { it.closeSession != null }.closeSession)
+    }
+  }
+
+  @Test
+  fun `turning the switch off while git is asked about an exited session leaves it, and turning it on asks`() = runTest {
+    withWorktree()
+    closeExitedSessions()
+    val lookup = CompletableDeferred<Unit>()
+    sessions.worktreeOfGates[SessionId("s2")] = lookup
+    presenter.test {
+      awaitItem()
+      runLong()
+      sessions.setStatus(SessionId("s2"), exited)
+      testScheduler.advanceUntilIdle()
+      settings.update { it.copy(closeExitedSessions = false) }
+      testScheduler.advanceUntilIdle()
+      lookup.complete(Unit)
+      testScheduler.advanceUntilIdle()
+      val off = expectMostRecentItem()
+      assertEquals(null, off.closeSession, "nothing is asked with the switch off")
+      assertEquals(emptyList(), sessions.closed)
+
+      off.eventSink(WorkspaceEvent.SetCloseExitedSessions(true))
+      assertEquals(worktreeDialog, awaitItemWhere { it.closeSession != null }.closeSession)
+    }
+  }
+
+  @Test
+  fun `a restored session whose fresh shell dies at once stays, however long it ran before`() = runTest {
+    withFamily()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      now += 60_000
+      expectMostRecentItem().eventSink(WorkspaceEvent.ArchiveSession("cf"))
+      awaitItemWhere { it.sessions.archived != null }.eventSink(WorkspaceEvent.RestoreArchivedSession("cf"))
+      awaitItemWhere { model -> model.sessions.tiles.any { it.id == "cf" } }
+      // Back under the same id, its new shell ends as it starts.
+      sessions.setStatus(SessionId("cf"), exited)
+      testScheduler.advanceUntilIdle()
+      assertEquals(emptyList(), sessions.closed)
+      assertTrue(expectMostRecentItem().sessions.tiles.any { it.id == "cf" })
+    }
+  }
+
+  @Test
+  fun `a restored session that exited before closes when its fresh shell runs long and exits`() = runTest {
+    withFamily()
+    presenter.test {
+      awaitItem()
+      runLong()
+      // It exits with the switch off, and is archived and restored.
+      sessions.setStatus(SessionId("cf"), exited)
+      testScheduler.advanceUntilIdle()
+      expectMostRecentItem().eventSink(WorkspaceEvent.ArchiveSession("cf"))
+      awaitItemWhere { it.sessions.archived != null }.eventSink(WorkspaceEvent.RestoreArchivedSession("cf"))
+      awaitItemWhere { model -> model.sessions.tiles.any { it.id == "cf" } }.eventSink(WorkspaceEvent.SetCloseExitedSessions(true))
+      awaitItemWhere { it.settings.closeExitedSessions }
+      runLong()
+      sessions.setStatus(SessionId("cf"), exited)
+      awaitItemWhere { it.toast == Res.string.session_exited_closed.asLemonadeCodeString("checkout-flake") }
+      assertEquals(listOf(SessionId("cf")), sessions.closed)
+    }
+  }
+
+  @Test
+  fun `two exited sessions in worktrees are asked about one at a time`() = runTest {
+    withTwoWorktrees()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem()
+      runLong()
+      sessions.setStatus(SessionId("s2"), exited)
+      val first = awaitItemWhere { it.closeSession != null }
+      assertEquals("sub-2", first.closeSession?.sessionName)
+      // sub-4 is listed first, so it's the one picked next: while the question is up, it waits.
+      sessions.setStatus(SessionId("s4"), exited)
+      testScheduler.advanceUntilIdle()
+
+      // Had its question replaced the first, this answer would close sub-4.
+      first.eventSink(WorkspaceEvent.ConfirmCloseSession(deleteWorktrees = false))
+      val second = awaitItemWhere { it.closeSession?.sessionName == "sub-4" }
+      assertEquals(listOf(SessionId("s2")), sessions.closed, "the second waited for the first's answer")
+      assertEquals(listOf("~/code/storefront.worktrees/sub-4"), second.closeSession?.worktrees?.map { it.path })
+
+      second.eventSink(WorkspaceEvent.ConfirmCloseSession(deleteWorktrees = false))
+      awaitItemWhere { it.closeSession == null && it.sessions.tiles.size == 1 }
+      assertEquals(listOf(SessionId("s2"), SessionId("s4")), sessions.closed)
+    }
+  }
+
+  @Test
+  fun `a session that exits while git is asked about another waits its turn`() = runTest {
+    withTwoWorktrees()
+    closeExitedSessions()
+    val lookup = CompletableDeferred<Unit>()
+    sessions.worktreeOfGates[SessionId("s2")] = lookup
+    presenter.test {
+      awaitItem()
+      runLong()
+      sessions.setStatus(SessionId("s2"), exited)
+      testScheduler.advanceUntilIdle()
+      // sub-4, listed first, exits while git is still asked about sub-2: it isn't asked about first.
+      sessions.setStatus(SessionId("s4"), exited)
+      testScheduler.advanceUntilIdle()
+      lookup.complete(Unit)
+      val first = awaitItemWhere { it.closeSession != null }
+      assertEquals("sub-2", first.closeSession?.sessionName)
+
+      first.eventSink(WorkspaceEvent.ConfirmCloseSession(deleteWorktrees = false))
+      awaitItemWhere { it.closeSession?.sessionName == "sub-4" }
+      assertEquals(listOf(SessionId("s2")), sessions.closed)
+    }
+  }
+
+  @Test
+  fun `a question asked by hand stays up when git answers about an exited session, which is asked after`() = runTest {
+    withTwoWorktrees()
+    closeExitedSessions()
+    val lookup = CompletableDeferred<Unit>()
+    sessions.worktreeOfGates[SessionId("s2")] = lookup
+    presenter.test {
+      awaitItem()
+      runLong()
+      sessions.setStatus(SessionId("s2"), exited)
+      testScheduler.advanceUntilIdle()
+      expectMostRecentItem().eventSink(WorkspaceEvent.CloseSession("s4"))
+      val byHand = awaitItemWhere { it.closeSession != null }
+      assertEquals("sub-4", byHand.closeSession?.sessionName)
+
+      lookup.complete(Unit)
+      testScheduler.advanceUntilIdle()
+      // Had sub-2's question replaced it, this answer would close sub-2.
+      byHand.eventSink(WorkspaceEvent.ConfirmCloseSession(deleteWorktrees = false))
+      val after = awaitItemWhere { it.closeSession?.sessionName == "sub-2" }
+      assertEquals(listOf(SessionId("s4")), sessions.closed)
+      assertEquals(listOf("~/code/storefront.worktrees/sub-2"), after.closeSession?.worktrees?.map { it.path })
+    }
+  }
+
+  @Test
+  fun `sessions already exited when it's turned on close too`() = runTest {
+    withFamily()
+    presenter.test {
+      val start = awaitItem()
+      runLong()
+      sessions.setStatus(SessionId("cf"), exited)
+      sessions.setStatus(SessionId("d2"), exited)
+      testScheduler.advanceUntilIdle()
+      assertEquals(emptyList(), sessions.closed, "off, they stay")
+
+      start.eventSink(WorkspaceEvent.SetCloseExitedSessions(true))
+      val closed = awaitItemWhere { it.sessions.tiles.size == 2 }
+      assertEquals(setOf(SessionId("cf"), SessionId("d2")), sessions.closed.toSet())
+      assertEquals(listOf("ar", "r1"), closed.sessions.tiles.map { it.id })
+    }
+  }
+
+  @Test
+  fun `an exited session that was selected gives way to its parent`() = runTest {
+    withFamily()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem().eventSink(WorkspaceEvent.SelectSession("d2"))
+      awaitItemWhere { it.header?.name == "atomic-refill" }
+      runLong()
+      sessions.setStatus(SessionId("d2"), exited)
+      awaitItemWhere { it.header?.name == "review-1" && it.sessions.tiles.none { tile -> tile.id == "d2" } }
+    }
+  }
+
+  @Test
+  fun `an exited session that was selected gives way to the next at its level, else the one before`() = runTest {
+    withRow()
+    closeExitedSessions()
+    presenter.test {
+      awaitItem().eventSink(WorkspaceEvent.SelectSession("two"))
+      awaitItemWhere { it.header?.name == "two" }
+      runLong()
+      sessions.setStatus(SessionId("two"), exited)
+      awaitItemWhere { it.header?.name == "three" && it.sessions.tiles.size == 2 }
+      sessions.setStatus(SessionId("three"), exited)
+      awaitItemWhere { it.header?.name == "one" && it.sessions.tiles.size == 1 }
+    }
+  }
+
+  @Test
+  fun `closing the selected session by hand selects the next at its level, as archiving does`() = runTest {
+    withRow()
+    presenter.test {
+      awaitItem().eventSink(WorkspaceEvent.SelectSession("two"))
+      awaitItemWhere { it.header?.name == "two" }.eventSink(WorkspaceEvent.CloseSelectedSession)
+      awaitItemWhere { it.header?.name == "three" && it.sessions.tiles.size == 2 }.eventSink(WorkspaceEvent.CloseSelectedSession)
+      awaitItemWhere { it.header?.name == "one" && it.sessions.tiles.size == 1 }
+    }
+  }
+
+  @Test
+  fun `closing the selected sub-session by hand selects its parent`() = runTest {
+    withFamily()
+    presenter.test {
+      awaitItem().eventSink(WorkspaceEvent.SelectSession("d2"))
+      awaitItemWhere { it.header?.name == "atomic-refill" }.eventSink(WorkspaceEvent.CloseSelectedSession)
+      awaitItemWhere { it.header?.name == "review-1" && it.sessions.tiles.size == 3 }
     }
   }
 

@@ -64,7 +64,7 @@ class SettingsServiceImplTest {
 
   @Test
   fun `a record keeps every setting as it was`() {
-    val settings = AppSettings(keepAwake = true, statusSounds = false, theme = ThemePreference.System, mobilePlugin = true, animations = false, copyOnSelect = true)
+    val settings = AppSettings(keepAwake = true, statusSounds = false, theme = ThemePreference.System, mobilePlugin = true, animations = false, copyOnSelect = true, closeExitedSessions = true)
     assertEquals(settings, settings.toRecord().toDomain())
     assertEquals(AppSettings(), SettingsRecord().toDomain())
   }
@@ -94,5 +94,20 @@ class SettingsServiceImplTest {
     assertEquals(JsonPrimitive(true), store.snapshot().getValue("settings").jsonObject["copyOnSelect"])
     val reloaded = SettingsServiceImpl(store, backgroundScope)
     assertTrue(reloaded.settings.first { it.keepAwake }.copyOnSelect)
+  }
+
+  @Test
+  fun `closing exited sessions is off until turned on, and stays on`() = runTest {
+    // Settings saved before the option existed have no value for it.
+    val store = FakePreferenceStore(mapOf("settings" to buildJsonObject { put("keepAwake", JsonPrimitive(true)) }))
+    val service = SettingsServiceImpl(store, backgroundScope)
+    assertFalse(service.settings.first { it.keepAwake }.closeExitedSessions)
+    assertFalse(SettingsServiceImpl(FakePreferenceStore(), backgroundScope).settings.value.closeExitedSessions)
+
+    service.update { it.copy(closeExitedSessions = true) }
+
+    assertEquals(JsonPrimitive(true), store.snapshot().getValue("settings").jsonObject["closeExitedSessions"])
+    val reloaded = SettingsServiceImpl(store, backgroundScope)
+    assertTrue(reloaded.settings.first { it.keepAwake }.closeExitedSessions)
   }
 }

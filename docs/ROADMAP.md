@@ -13,7 +13,7 @@ What Lemonade Code doesn't do yet. Want something that isn't here?
 
 ## Importing sessions
 
-- **herdr only, so far.** Settings › Import sessions reads herdr. Each other tool is a new source.
+- **herdr only, so far.** Settings › Sessions › Import sessions reads herdr. Each other tool is a new source.
 - **One conversation per herdr workspace.** A workspace with Claude Code in several panes brings the
   one in its focused pane; the others aren't resumed. Agents other than Claude Code start fresh.
 - **herdr's saved layout.** While herdr runs, its layout is read as it last saved it, a few seconds

@@ -40,4 +40,6 @@ public data class AppSettings(
   val animations: Boolean = true,
   /** Selecting text in the terminal copies it at once, without the indentation its lines share. */
   val copyOnSelect: Boolean = false,
+  /** A session whose shell has exited closes by itself, once no sub-session is left under it. */
+  val closeExitedSessions: Boolean = false,
 )

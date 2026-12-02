@@ -152,6 +152,7 @@ internal object WorkspaceModelMapper {
         updates = updates,
         animations = input.settings.animations,
         copyOnSelect = input.settings.copyOnSelect,
+        closeExitedSessions = input.settings.closeExitedSessions,
         imports = ImportMapper.model(input.importSources, view.imports, input.homeDirectory),
       ),
       newSubSession = newSubSession(selected, view.subSessionMenu ?: input.settings.subSessionLocation, view.subSessionMenu != null, input),

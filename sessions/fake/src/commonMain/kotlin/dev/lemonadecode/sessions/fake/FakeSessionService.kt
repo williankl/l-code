@@ -294,7 +294,11 @@ public class FakeSessionService(initial: List<Session> = emptyList()) : SessionS
     return LemonadeCodeResult.success(Unarchived(id, missing, kept.map { it.id }))
   }
 
+  /** Held lookups: [worktreeOf] for a session here waits until its gate completes, as git can take a while. */
+  public val worktreeOfGates: MutableMap<SessionId, CompletableDeferred<Unit>> = mutableMapOf()
+
   override suspend fun worktreeOf(id: SessionId): LinkedWorktree? {
+    worktreeOfGates[id]?.await()
     val session = (state.value + archivedState.value.flatMap { it.sessions }).firstOrNull { it.id == id } ?: return null
     return worktrees.firstOrNull { it.contains(session.runsIn) }
   }

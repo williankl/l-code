@@ -23,6 +23,7 @@ internal data class SettingsRecord(
   val devicesPanelWideWidth: Int? = null,
   val animations: Boolean? = null,
   val copyOnSelect: Boolean? = null,
+  val closeExitedSessions: Boolean? = null,
 )
 
 internal fun SettingsRecord.toDomain(): AppSettings {
@@ -41,6 +42,7 @@ internal fun SettingsRecord.toDomain(): AppSettings {
     devicesPanelWideWidth = devicesPanelWideWidth?.takeIf { it > 0 } ?: defaults.devicesPanelWideWidth,
     animations = animations ?: defaults.animations,
     copyOnSelect = copyOnSelect ?: defaults.copyOnSelect,
+    closeExitedSessions = closeExitedSessions ?: defaults.closeExitedSessions,
   )
 }
 
@@ -58,4 +60,5 @@ internal fun AppSettings.toRecord(): SettingsRecord = SettingsRecord(
   devicesPanelWideWidth = devicesPanelWideWidth,
   animations = animations,
   copyOnSelect = copyOnSelect,
+  closeExitedSessions = closeExitedSessions,
 )

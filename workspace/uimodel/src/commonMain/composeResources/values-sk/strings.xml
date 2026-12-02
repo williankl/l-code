@@ -5,7 +5,6 @@
   <string name="sessions_collapse">Zbaliť relácie</string>
   <string name="sessions_expand">Rozbaliť relácie</string>
   <string name="settings_title">Nastavenia</string>
-  <string name="settings_appearance">Vzhľad</string>
   <string name="theme_dark">Tmavý</string>
   <string name="theme_light">Svetlý</string>
   <string name="theme_system">Systémový</string>
@@ -14,6 +13,8 @@
   <string name="copy_on_select_title">Kopírovať pri označení</string>
   <string name="copy_on_select_description">Text označený v termináli sa hneď skopíruje, bez odsadenia, ktoré majú jeho riadky spoločné. Toto odsadenie sa vynechá aj pri kopírovaní klávesnicou.</string>
   <string name="terminal_selection_copied">Označený text bol skopírovaný</string>
+  <string name="close_exited_title">Zavrieť ukončené relácie</string>
+  <string name="close_exited_description">Relácia sa zavrie sama, keď sa jej shell ukončí a nezostane pod ňou žiadna podrelácia. Ak by tým zostal worktree bez relácie, najprv sa opýta. Ak sa shell ukončí do 5 sekúnd od spustenia, relácia zostane, aby ste si mohli prečítať prečo.</string>
   <string name="keep_awake_title">Nedovoliť spánok, kým relácie pracujú</string>
   <string name="keep_awake_description">Zabráni tomu, aby počítač prešiel do režimu spánku a obrazovka stmavla alebo sa uzamkla, kým niektorá relácia pracuje.</string>
   <string name="keep_awake_tag">Bez spánku · aktívne: %1$d</string>
@@ -26,14 +27,24 @@
   </plurals>
   <string name="keep_awake_idle">Zapnuté · žiadna relácia nepracuje, spánok je povolený</string>
 
+  <!-- The settings list: its groups, and how many of a group's switches are on. -->
+  <string name="settings_general">Všeobecné</string>
+  <string name="settings_sessions">Relácie</string>
+  <string name="settings_terminal">Terminál</string>
+  <plurals name="settings_switches_on">
+    <item quantity="one">%1$d zapnuté</item>
+    <item quantity="few">%1$d zapnuté</item>
+    <item quantity="many">%1$d zapnutých</item>
+    <item quantity="other">%1$d zapnutých</item>
+  </plurals>
+  <string name="settings_all_off">Všetko vypnuté</string>
   <string name="settings_back">Späť</string>
   <string name="settings_language">Jazyk</string>
   <string name="settings_plugins">Doplnky</string>
   <string name="settings_updates">Aktualizácie</string>
-  <string name="value_on">Zapnuté</string>
   <string name="value_off">Vypnuté</string>
 
-  <!-- Settings › Language. Each language's own name is shown as is; these are the names in this language. -->
+  <!-- Settings › General › Language. Each language's own name is shown as is; these are the names in this language. -->
   <string name="language_match_system">Podľa systému</string>
   <string name="language_english">Angličtina</string>
   <string name="language_german">Nemčina</string>
@@ -42,7 +53,7 @@
   <string name="language_portuguese">Portugalčina</string>
   <string name="language_slovak">Slovenčina</string>
 
-  <!-- Settings › Sounds. Play uses preview_play. -->
+  <!-- Settings › Sessions › Sounds. Play uses preview_play. -->
   <string name="settings_sounds">Zvuky</string>
   <string name="sounds_description">Zazvoní raz, keď agent v niektorej relácii dokončí prácu, a dvakrát, keď na vás čaká.</string>
   <string name="sounds_finished">Agent dokončil prácu</string>
@@ -250,6 +261,7 @@
   <string name="session_archive_detail">Zastaví ju a ponechá v Archivovaných</string>
   <string name="session_archive_action">Archivovať reláciu</string>
   <string name="session_archived">Relácia %1$s bola archivovaná</string>
+  <string name="session_exited_closed">Relácia %1$s sa ukončila a bola zavretá</string>
   <string name="archived_title">Archivované</string>
   <string name="archived_show">Zobraziť archivované relácie</string>
   <string name="archived_hide">Skryť archivované relácie</string>

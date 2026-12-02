@@ -68,7 +68,7 @@ internal class SessionDragState(private val scope: CoroutineScope) {
   /** The rows on show, as the tree last drew them. */
   var rows: List<SessionTreeRowModel> = emptyList()
 
-  /** Settings › Appearance › Animations. */
+  /** Settings › General › Animations. */
   var animate: Boolean = true
 
   /** Where the tree is, and each row's surface by session id, in the root, unclipped by scrolling. */

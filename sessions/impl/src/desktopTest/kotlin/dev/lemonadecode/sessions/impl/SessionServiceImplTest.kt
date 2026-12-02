@@ -485,6 +485,18 @@ class SessionServiceImplTest {
   }
 
   @Test
+  fun `a shell that exits leaves its session exited, still listed until it's closed`() = runBlocking<Unit> {
+    val id = service.openTerminal().getOrNull()!!
+    delay(300)
+    registry.terminal(id)!!.send("exit\r")
+    val exited = withTimeout(5_000) { service.sessions.first { it.single().status == SessionStatus.Exited } }
+    assertEquals(id, exited.single().id)
+
+    service.close(id)
+    assertEquals(emptyList(), service.sessions.value)
+  }
+
+  @Test
   fun `an agent's reports drive the status, and are dropped once it is gone`() = runBlocking<Unit> {
     val id = service.openTerminal().getOrNull()!!
     delay(300)

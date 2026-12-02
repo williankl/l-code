@@ -74,7 +74,7 @@ along with it.
 
 | Lemonade component | In Lemonade Code |
 |---|---|
-| `Button` | *Add comment*, *Paste into terminal*, *Create sub-session*, *Update and restart*, *Play* in Settings › Sounds |
+| `Button` | *Add comment*, *Paste into terminal*, *Create sub-session*, *Update and restart*, *Play* in Settings › Sessions |
 | `IconButton` | Settings, refresh, the sidebar toggle, 3D zoom controls |
 | `Icon` and `LemonadeIcons` | Every icon in the app |
 | `Text` | Every piece of interface text |
@@ -84,13 +84,13 @@ along with it.
 | `Card` | Comments and the comment box |
 | `SymbolContainer` | Comment avatars and the comment counter in the send bar |
 | `SegmentedControl` | *Dark / Light / System*, *Same folder / New worktree*, *Before / After / Side by side* |
-| `Switch` | *Keep awake while sessions work*, *Sounds* |
+| `Switch` | Every setting that is on or off, like *Close exited sessions*, *Keep awake while sessions work*, *Sounds*, *Animations* and *Copy on select*: its name and what it does beside the switch, the whole row toggling it |
 | `TextField` | Renaming a session |
 | `TextArea` | Writing a comment |
 | `Spinner` | Running tools, loading previews, downloading updates |
 | `Toast` | Short confirmations, like a copied folder path |
 | `Link` | *What's new*, *Dismiss* on error banners, and *show the full file* in long diffs |
-| `HorizontalDivider` | Rules in the settings panel and in Markdown previews |
+| `HorizontalDivider` | Rules between the settings on a settings page, and in Markdown previews |
 
 ---
 
@@ -111,7 +111,7 @@ fits right in.
 | `KeyHint` | The little `⌘↵` inside the *Paste into terminal* button. |
 | `Hairline` | A thin rule for toolbars; Lemonade's dividers only come in the low-contrast border colour. |
 | `LemonadeCodeMark` | The app's logo at small sizes, in the top bar. |
-| `LemonadeCodeAnimation`, `AnimatedPresence`, `AnimatedItems` | Lemonade has no motion tokens. These set the app's few durations and easings, and the ways things open, close and move: popovers that grow from their button, panels that slide, list rows that open into place. All of it follows Settings › Appearance › Animations. |
+| `LemonadeCodeAnimation`, `AnimatedPresence`, `AnimatedItems` | Lemonade has no motion tokens. These set the app's few durations and easings, and the ways things open, close and move: popovers that grow from their button, panels that slide, list rows that open into place. All of it follows Settings › General › Animations. |
 
 `LemonadeCodeTheme` wraps Lemonade's theme and adds the roles Lemonade has no token for: code
 colours, monospace type (13 sp on 20 sp lines for code), the scrim and whether things animate.
@@ -196,7 +196,7 @@ A few rules the interface follows everywhere.
 - **Edit in place.** Renaming happens right in the session menu, with no dialog.
 - **Motion is quick and optional.** Things move to show where they came from and where they went,
   never for show: popovers grow from their button in 150 ms, panels slide in 220 ms, and nothing
-  bounces. Settings › Appearance › Animations turns it all off.
+  bounces. Settings › General › Animations turns it all off.
 
 ---
 

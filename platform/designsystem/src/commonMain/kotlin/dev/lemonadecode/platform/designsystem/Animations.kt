@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.fadeIn as composeFadeIn
 import androidx.compose.animation.fadeOut as composeFadeOut
 
-/** Whether things may animate; Settings › Appearance › Animations. */
+/** Whether things may animate; Settings › General › Animations. */
 internal val LocalAnimations = staticCompositionLocalOf { true }
 
 /** Where a panel slides in from and back out to. */

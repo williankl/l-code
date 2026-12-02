@@ -107,7 +107,7 @@ internal object SessionsMapper {
 
   /**
    * Whether each session has a sibling above or below it to move past, one place at a time. Rows and
-   * tiles offer those moves to assistive technology; a pointer drags instead.
+   * tiles declare those moves as accessibility actions; a pointer drags a row instead.
    */
   private class Moves(sessions: List<Session>) {
     private val ends = sessions.groupBy { it.parentId }.mapValues { (_, siblings) -> siblings.first().id to siblings.last().id }

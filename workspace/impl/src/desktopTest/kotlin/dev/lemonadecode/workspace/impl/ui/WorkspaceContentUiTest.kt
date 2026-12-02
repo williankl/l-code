@@ -878,6 +878,16 @@ class WorkspaceContentUiTest {
     val clipboard = FakeClipboard()
     show(WorkspaceShowcase.SessionMenu, edit = { it }, clipboard = clipboard) {
       onNodeWithText("~/code/storefront · feat/rate-limit").assertExists()
+      val items = listOf(
+        "Rename",
+        "Copy folder path",
+        "Open folder",
+        "New sub-session in current worktree",
+        "New sub-session in new worktree",
+        "Archive",
+        "Close session",
+      )
+      assertEquals(items, items.sortedBy { onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }, "top to bottom")
       onNodeWithText("Same folder · feat/rate-limit").assertExists()
       onNodeWithText("New branch from feat/rate-limit").assertExists()
       expect(WorkspaceEvent.CreateSubSessionFrom("d3", SubSessionLocation.SameFolder)) { onNodeWithText("New sub-session in current worktree").performClick() }
@@ -886,7 +896,7 @@ class WorkspaceContentUiTest {
       expect(WorkspaceEvent.CopiedSessionPath(ShowcaseFixtures.Repo)) { onNodeWithText("Copy folder path").performClick() }
       assertEquals(ShowcaseFixtures.Repo, clipboard.text)
       expect(WorkspaceEvent.OpenSessionFolder(ShowcaseFixtures.Repo)) { onNodeWithText("Open folder").performClick() }
-      // Assistive technology finds these on the row; a pointer drags it.
+      // Declared on the row as accessibility actions instead; a pointer drags it.
       onNodeWithText("Move up").assertDoesNotExist()
       onNodeWithText("Move down").assertDoesNotExist()
       onNodeWithText("Stops it, keeps it under Archived").assertExists()
@@ -1049,11 +1059,11 @@ class WorkspaceContentUiTest {
     expect(WorkspaceEvent.CancelSessionDrag) { onAllNodes(isRoot())[0].performKeyInput { pressKey(Key.Escape) } }
   }
 
-  /** The actions assistive technology is offered on this node, by label. */
+  /** The custom accessibility actions this node declares, by label. */
   private fun SemanticsNodeInteraction.customActions(): List<String> = fetchSemanticsNode().config.getOrElseNullable(SemanticsActions.CustomActions) { null }.orEmpty().map { it.label }
 
   @Test
-  fun `a row offers assistive technology Move up and Move down only where its session can go`() = show(WorkspaceShowcase.SessionTree) {
+  fun `a row declares Move up and Move down as accessibility actions only where its session can go`() = show(WorkspaceShowcase.SessionTree) {
     // The rows in the sidebar, not the header's name of the one shown.
     fun row(name: String) = onNode(hasText(name) and hasAnyAncestor(hasContentDescription("Sessions")))
     val always = listOf("Session options", "Rename session")
@@ -1071,7 +1081,7 @@ class WorkspaceContentUiTest {
   }
 
   @Test
-  fun `the rail's tiles offer the same moves, since a tile can't be dragged`() = show(WorkspaceShowcase.CommentOnDiff) {
+  fun `the rail's tiles declare the same moves`() = show(WorkspaceShowcase.CommentOnDiff) {
     val always = listOf("Session options", "Rename session")
     val ending = listOf("Archive session", "Close session")
     assertEquals(always + "Move down" + ending, onNodeWithContentDescription("api-ratelimit").customActions())

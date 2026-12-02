@@ -77,16 +77,19 @@ drawer, and a dot on the toggle tells you when one of them needs input.
 and follows the pointer, its sub-sessions fade where they were because they move with it, and a line
 shows where it will go. Let go and it glides into place; **Esc** puts it back. A session moves among
 its siblings: the top-level sessions, or the sub-sessions of the same parent. A sub-session stays
-under the session it came from, since its folder, branch and diff all start there. Screen readers
-find **Move up** and **Move down** among a session's actions instead: one place at a time, each
-offered only where there's a sibling to move past. The collapsed rail's tiles can't be dragged, so
-expand the sidebar to reorder. The order is kept, like everything else, the next time the app opens.
+under the session it came from, since its folder, branch and diff all start there. The collapsed
+rail's tiles can't be dragged, so expand the sidebar first. Each session also declares **Move up**
+and **Move down** as accessibility actions, but the desktop runtime the app is built on doesn't pass
+those on to screen readers yet. The order is kept, like everything else, the next time the app
+opens.
 
 <img src="images/drag-session.png" width="100%" alt="checkout-flake lifted out of the sidebar, its sub-session faded, and a line under scratch where it will go">
 
 **Right-click a session** to rename it, copy its folder path, open its folder in Finder, Explorer
 or your Linux desktop's file manager, start a sub-session from it, [archive it](#archiving-sessions)
-or close it. If the folder has gone, the app says so instead. Middle-click closes it too. **⌘W**
+or close it. On macOS, a folder that would open in an app instead, like an application or an
+Xcode project, is shown in its folder rather than opened. If the folder has gone, the app says so
+instead. Middle-click closes it too. **⌘W**
 closes the selected session and its sub-sessions. If that would leave a git worktree with no session
 in it, you're asked first whether to delete the worktree too (see
 [Closing a worktree's session](#closing-a-worktrees-session)). When the selected session closes, its

@@ -128,10 +128,10 @@ public data class SessionListRowModel(
   val status: SessionStatus,
   val selected: Boolean,
   val isSubSession: Boolean,
-  /** A sibling is above it to swap places with: assistive technology is offered Move up. */
-  val canMoveUp: Boolean = false,
+  /** A sibling is above it to swap places with: Move up is declared as an accessibility action. */
+  val canMoveUp: Boolean,
   /** A sibling is below it to swap places with: Move down. */
-  val canMoveDown: Boolean = false,
+  val canMoveDown: Boolean,
 )
 
 @Immutable
@@ -149,10 +149,10 @@ public data class SessionTreeRowModel(
   val connector: TreeConnectorModel?,
   /** Present when the row has descendants that can be folded away. */
   val fold: TreeFoldModel?,
-  /** A sibling is above it to swap places with: assistive technology is offered Move up. */
-  val canMoveUp: Boolean = false,
+  /** A sibling is above it to swap places with: Move up is declared as an accessibility action. */
+  val canMoveUp: Boolean,
   /** A sibling is below it to swap places with: Move down. */
-  val canMoveDown: Boolean = false,
+  val canMoveDown: Boolean,
 )
 
 /** A vertical rail passing this row on its way to a later sibling of an ancestor. */
@@ -185,10 +185,10 @@ public data class SessionTileModel(
   val status: SessionStatus,
   val selected: Boolean,
   val isSubSession: Boolean,
-  /** A sibling is above it to swap places with: assistive technology is offered Move up. */
-  val canMoveUp: Boolean = false,
+  /** A sibling is above it to swap places with: Move up is declared as an accessibility action. */
+  val canMoveUp: Boolean,
   /** A sibling is below it to swap places with: Move down. */
-  val canMoveDown: Boolean = false,
+  val canMoveDown: Boolean,
 )
 
 /**

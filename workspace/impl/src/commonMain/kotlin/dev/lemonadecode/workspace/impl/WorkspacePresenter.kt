@@ -747,7 +747,7 @@ public class WorkspacePresenter internal constructor(
             if (drag != null) moveSession(drag.sessionId, drag.index)
           }
           WorkspaceEvent.CancelSessionDrag -> update { it.copy(sessionDrag = null) }
-          // Offered on the row to assistive technology; a menu open on it stays open as it moves.
+          // Declared on the row as accessibility actions; a menu open on it stays open as it moves.
           is WorkspaceEvent.MoveSessionUp -> sessionOf(event.sessionId)?.let { moveSession(it.id, siblingIndex(it.id) - 1) }
           is WorkspaceEvent.MoveSessionDown -> sessionOf(event.sessionId)?.let { moveSession(it.id, siblingIndex(it.id) + 1) }
 

@@ -2487,8 +2487,11 @@ class WorkspacePresenterTest {
       val closed = awaitItemWhere { it.sessions.menu == null }
       yieldUntil { folders.opened.isNotEmpty() }
       assertEquals(listOf(ShowcaseFixtures.Repo), folders.opened)
-      assertNull(closed.toast)
-      assertNull(closed.error)
+      // A model from after the folder opened: a toast or an error then would still be up.
+      closed.eventSink(WorkspaceEvent.OpenSessionMenu("cf"))
+      val after = awaitItemWhere { it.sessions.menu != null }
+      assertNull(after.toast)
+      assertNull(after.error)
     }
   }
 

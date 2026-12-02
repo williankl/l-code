@@ -289,7 +289,7 @@ class WorkspaceFlowUiTest {
   }
 
   @Test
-  fun `dragging a session up the tree puts it there with its sub-session, and assistive technology moves it back`() {
+  fun `dragging a session up the tree puts it there with its sub-session, and the row's Move down action moves it back`() {
     sessions.setSessions(
       listOf(
         ShowcaseFixtures.session("ar", "api-ratelimit"),
@@ -320,7 +320,7 @@ class WorkspaceFlowUiTest {
       }
       onAllNodes(hasText("checkout-flake")).assertCountEquals(1)
 
-      // Offered on the row, as a screen reader finds it, not in the menu.
+      // Declared on the row, not in the menu.
       row("checkout-flake").performCustomAccessibilityActionWithLabel("Move down")
       waitUntil(timeoutMillis = 5_000) { order() == listOf("ar", "cf", "cf1") }
       assertEquals(listOf(SessionId("cf") to 0, SessionId("cf") to 1), sessions.moved)

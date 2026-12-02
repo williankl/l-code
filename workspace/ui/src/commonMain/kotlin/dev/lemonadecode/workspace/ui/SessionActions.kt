@@ -81,7 +81,7 @@ import dev.lemonadecode.workspace.uimodel.WorktreeBranchModel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** The accessibility actions every session row and tile offers, resolved once per list. */
+/** The labels of the accessibility actions every session row and tile declares, resolved once per list. */
 internal class SessionActionLabels(
   val options: String,
   val rename: String,
@@ -102,12 +102,14 @@ internal fun sessionActionLabels(): SessionActionLabels = SessionActionLabels(
 )
 
 /**
- * What a session row or tile does besides selecting: middle click closes the session, right click
- * opens its menu where the pointer is ([menuAt]), and the same actions are offered to assistive
- * technology. Place it before the `clickable`, so those clicks never select.
+ * What a session row or tile does besides selecting: middle click closes the session, and right
+ * click opens its menu where the pointer is ([menuAt]). Place it before the `clickable`, so those
+ * clicks never select.
  *
- * Assistive technology is also offered Move up and Move down, each only while a sibling is there
- * to move past ([canMoveUp], [canMoveDown]): a pointer drags the row instead.
+ * The same actions, and Move up and Move down where a sibling is there to move past ([canMoveUp],
+ * [canMoveDown]), are declared as custom accessibility actions. Compose's desktop runtime (1.11)
+ * doesn't pass custom actions on to the system yet, so no screen reader sees them today; they're
+ * declared for when it does. Sessions are reordered by dragging a row in the expanded sidebar.
  */
 internal fun Modifier.sessionActions(
   sessionId: String,

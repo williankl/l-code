@@ -93,8 +93,9 @@ public sealed interface WorkspaceEvent {
   public data object CancelSessionDrag : WorkspaceEvent
 
   /**
-   * One place up among its siblings, with its sub-sessions: an action a session's row offers to
-   * assistive technology, where dragging isn't to hand.
+   * One place up among its siblings, with its sub-sessions: a custom accessibility action a
+   * session's row and tile declare. Compose's desktop runtime doesn't pass those on to the system
+   * yet; dragging is how sessions are reordered.
    */
   public data class MoveSessionUp(val sessionId: String) : WorkspaceEvent
 

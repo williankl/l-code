@@ -14,7 +14,7 @@
   <string name="copy_on_select_description">Im Terminal markierter Text wird sofort kopiert, ohne die Einrückung, die seine Zeilen gemeinsam haben. Auch beim Kopieren per Tastatur fällt diese Einrückung weg.</string>
   <string name="terminal_selection_copied">Markierung kopiert</string>
   <string name="close_exited_title">Beendete Sitzungen schließen</string>
-  <string name="close_exited_description">Eine Sitzung schließt sich von selbst, sobald ihre Shell beendet ist und keine Untersitzung mehr darunter läuft. Bliebe dadurch ein Worktree ohne Sitzung zurück, wird vorher gefragt, wie beim Schließen von Hand.</string>
+  <string name="close_exited_description">Eine Sitzung schließt sich von selbst, sobald ihre Shell beendet ist und keine Untersitzung mehr darunter läuft. Bleibt dadurch ein Worktree ohne Sitzung zurück, wird vorher gefragt. Endet eine Shell in den ersten 5 Sekunden, bleibt die Sitzung, damit du lesen kannst, warum.</string>
   <string name="keep_awake_title">Wach halten, solange Sitzungen arbeiten</string>
   <string name="keep_awake_description">Verhindert, dass dieser Computer in den Ruhezustand wechselt und der Bildschirm sich abdunkelt oder sperrt, solange eine Sitzung arbeitet.</string>
   <string name="keep_awake_tag">Bleibt wach · %1$d aktiv</string>

@@ -14,7 +14,7 @@
   <string name="copy_on_select_description">Le texte sélectionné dans le terminal est copié aussitôt, sans l’indentation commune à ses lignes. La copie au clavier laisse aussi cette indentation de côté.</string>
   <string name="terminal_selection_copied">Sélection copiée</string>
   <string name="close_exited_title">Fermer les sessions terminées</string>
-  <string name="close_exited_description">Une session se ferme d’elle-même quand son shell se termine et qu’aucune sous-session ne reste en dessous. Si cela laissait un worktree sans aucune session, la question est posée d’abord, comme quand on la ferme à la main.</string>
+  <string name="close_exited_description">Une session se ferme d’elle-même quand son shell se termine et qu’aucune sous-session ne reste en dessous. Si cela laisse un worktree sans aucune session, la question est posée d’abord. Si un shell se termine dans ses 5 premières secondes, la session reste, pour que vous puissiez lire pourquoi.</string>
   <string name="keep_awake_title">Rester éveillé tant que des sessions travaillent</string>
   <string name="keep_awake_description">Empêche cet ordinateur de se mettre en veille, et son écran de s’assombrir ou de se verrouiller, tant qu’une session travaille.</string>
   <string name="keep_awake_tag">Éveil maintenu · %1$d en cours</string>

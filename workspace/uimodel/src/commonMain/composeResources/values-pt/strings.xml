@@ -14,7 +14,7 @@
   <string name="copy_on_select_description">O texto que selecionares no terminal é copiado de imediato, sem a indentação que as linhas partilham. Copiar com o teclado também deixa essa indentação de fora.</string>
   <string name="terminal_selection_copied">Seleção copiada</string>
   <string name="close_exited_title">Fechar sessões terminadas</string>
-  <string name="close_exited_description">Uma sessão fecha-se sozinha quando a sua shell termina e já não há nenhuma subsessão por baixo. Se isso deixar uma worktree sem nenhuma sessão, pergunta primeiro, como quando a fechas à mão.</string>
+  <string name="close_exited_description">Uma sessão fecha-se sozinha quando a sua shell termina e já não há nenhuma subsessão por baixo. Se isso deixar uma worktree sem nenhuma sessão, pergunta primeiro. Se uma shell terminar nos primeiros 5 segundos, a sessão fica, para poderes ler porquê.</string>
   <string name="keep_awake_title">Manter acordado enquanto as sessões trabalham</string>
   <string name="keep_awake_description">Impede este computador de adormecer, e o ecrã de escurecer ou bloquear, enquanto alguma sessão está a trabalhar.</string>
   <string name="keep_awake_tag">A manter acordado · %1$d a trabalhar</string>

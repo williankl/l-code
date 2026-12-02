@@ -77,15 +77,16 @@ drawer, and a dot on the toggle tells you when one of them needs input.
 and follows the pointer, its sub-sessions fade where they were because they move with it, and a line
 shows where it will go. Let go and it glides into place; **Esc** puts it back. A session moves among
 its siblings: the top-level sessions, or the sub-sessions of the same parent. A sub-session stays
-under the session it came from, since its folder, branch and diff all start there. **Move up** and
-**Move down** in its right-click menu do the same one place at a time, for the collapsed rail, which
-can't be dragged, and for screen readers, which reach the menu through the session's options. The
-order is kept, like everything else, the next time the app opens.
+under the session it came from, since its folder, branch and diff all start there. Screen readers
+find **Move up** and **Move down** among a session's actions instead: one place at a time, each
+offered only where there's a sibling to move past. The collapsed rail's tiles can't be dragged, so
+expand the sidebar to reorder. The order is kept, like everything else, the next time the app opens.
 
 <img src="images/drag-session.png" width="100%" alt="checkout-flake lifted out of the sidebar, its sub-session faded, and a line under scratch where it will go">
 
-**Right-click a session** to rename it, copy its folder path, move it up or down, start a
-sub-session from it, [archive it](#archiving-sessions) or close it. Middle-click closes it too. **⌘W**
+**Right-click a session** to rename it, copy its folder path, open its folder in Finder, Explorer
+or your Linux desktop's file manager, start a sub-session from it, [archive it](#archiving-sessions)
+or close it. If the folder has gone, the app says so instead. Middle-click closes it too. **⌘W**
 closes the selected session and its sub-sessions. If that would leave a git worktree with no session
 in it, you're asked first whether to delete the worktree too (see
 [Closing a worktree's session](#closing-a-worktrees-session)). When the selected session closes, its
@@ -509,7 +510,7 @@ With the mouse:
 
 | Action | Does |
 |---|---|
-| Right-click a session | Rename, copy folder path, move up or down, start a sub-session, archive, close |
+| Right-click a session | Rename, copy folder path, open folder, start a sub-session, archive, close |
 | Middle-click a session | Close it |
 | Drag a session up or down | Move it among its siblings, with its sub-sessions |
 | Click **+** beside a line | Comment on that line |

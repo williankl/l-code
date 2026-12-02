@@ -70,7 +70,7 @@ An `impl` never depends on another `impl`. Bindings are contributed with
 | `platform/presenter-core` / `-test` | `LemonadeCodePresenter<Model>`, `PresenterHost` (Molecule, immediate mode), `presenterAsState`; `presenter.test { }`, `awaitItemWhere`, `yieldUntil`. |
 | `platform/localization-core` | `LemonadeCodeString`: text a presenter puts in a Model, resolved by the UI. `ProvideAppLanguage` draws everything in the language picked in settings. |
 | `platform/preferences-core` / `-test` | `PreferenceStore`, a JSON file in the user's app-data folder. |
-| `platform/process-core` | `ProcessRunner`, `UserShell`, `HomeDirectory`. |
+| `platform/process-core` | `ProcessRunner`, `UserShell`, `HomeDirectory`, and `FolderOpener`, which shows a folder in the system's file manager. |
 | `platform/terminal` | `TerminalSession` (pty4j and JediTerm's emulator) and `TerminalView`, a Compose renderer. |
 | `platform/syntax-core` | Lightweight code colouring for the diff. |
 | `platform/sound-core` / `-test` | `SoundPlayer` and its two chimes, a ding and a double ding, drawn in code and played through Java Sound on a background thread; a fake that records what played. |

@@ -197,6 +197,7 @@
   <string name="session_rename_action">Rename session</string>
   <string name="session_name_field">Session name</string>
   <string name="session_copy_path">Copy folder path</string>
+  <string name="session_open_folder">Open folder</string>
   <string name="session_path_copied">Copied %1$s</string>
   <string name="session_move_up">Move up</string>
   <string name="session_move_down">Move down</string>

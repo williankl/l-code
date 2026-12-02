@@ -65,6 +65,7 @@ import dev.lemonadecode.workspace.strings.session_move_up
 import dev.lemonadecode.workspace.strings.session_name_field
 import dev.lemonadecode.workspace.strings.session_new_sub_same_folder
 import dev.lemonadecode.workspace.strings.session_new_sub_worktree
+import dev.lemonadecode.workspace.strings.session_open_folder
 import dev.lemonadecode.workspace.strings.session_options
 import dev.lemonadecode.workspace.strings.session_rename
 import dev.lemonadecode.workspace.strings.session_rename_action
@@ -84,6 +85,8 @@ import org.jetbrains.compose.resources.stringResource
 internal class SessionActionLabels(
   val options: String,
   val rename: String,
+  val moveUp: String,
+  val moveDown: String,
   val archive: String,
   val close: String,
 )
@@ -92,6 +95,8 @@ internal class SessionActionLabels(
 internal fun sessionActionLabels(): SessionActionLabels = SessionActionLabels(
   options = stringResource(Res.string.session_options),
   rename = stringResource(Res.string.session_rename_action),
+  moveUp = stringResource(Res.string.session_move_up),
+  moveDown = stringResource(Res.string.session_move_down),
   archive = stringResource(Res.string.session_archive_action),
   close = stringResource(Res.string.session_close),
 )
@@ -100,14 +105,19 @@ internal fun sessionActionLabels(): SessionActionLabels = SessionActionLabels(
  * What a session row or tile does besides selecting: middle click closes the session, right click
  * opens its menu where the pointer is ([menuAt]), and the same actions are offered to assistive
  * technology. Place it before the `clickable`, so those clicks never select.
+ *
+ * Assistive technology is also offered Move up and Move down, each only while a sibling is there
+ * to move past ([canMoveUp], [canMoveDown]): a pointer drags the row instead.
  */
 internal fun Modifier.sessionActions(
   sessionId: String,
   labels: SessionActionLabels,
   menuAt: MutableState<IntOffset?>,
+  canMoveUp: Boolean,
+  canMoveDown: Boolean,
   onEvent: (WorkspaceEvent) -> Unit,
 ): Modifier = semantics {
-  customActions = listOf(
+  customActions = listOfNotNull(
     CustomAccessibilityAction(labels.options) {
       menuAt.value = null
       onEvent(WorkspaceEvent.OpenSessionMenu(sessionId))
@@ -117,6 +127,22 @@ internal fun Modifier.sessionActions(
       menuAt.value = null
       onEvent(WorkspaceEvent.StartRenamingSession(sessionId))
       true
+    },
+    if (canMoveUp) {
+      CustomAccessibilityAction(labels.moveUp) {
+        onEvent(WorkspaceEvent.MoveSessionUp(sessionId))
+        true
+      }
+    } else {
+      null
+    },
+    if (canMoveDown) {
+      CustomAccessibilityAction(labels.moveDown) {
+        onEvent(WorkspaceEvent.MoveSessionDown(sessionId))
+        true
+      }
+    } else {
+      null
     },
     CustomAccessibilityAction(labels.archive) {
       onEvent(WorkspaceEvent.ArchiveSession(sessionId))
@@ -215,24 +241,12 @@ private fun SessionMenuItems(
       }
     },
   )
-  // Dragging a tree row does the same. This moves one place at a time, for the rail's tiles, which
-  // can't be dragged, and for assistive technology, which opens the menu through Session options.
-  // The menu stays open on the row as it moves.
-  if (menu.canMoveUp || menu.canMoveDown) {
-    ContextMenuDivider()
-    ContextMenuItem(
-      label = stringResource(Res.string.session_move_up),
-      icon = LemonadeIcons.ArrowUp,
-      enabled = menu.canMoveUp,
-      onClick = { onEvent(WorkspaceEvent.MoveSessionUp(id)) },
-    )
-    ContextMenuItem(
-      label = stringResource(Res.string.session_move_down),
-      icon = LemonadeIcons.ArrowDown,
-      enabled = menu.canMoveDown,
-      onClick = { onEvent(WorkspaceEvent.MoveSessionDown(id)) },
-    )
-  }
+  // Lemonade has no folder icon; this one says it opens in another app.
+  ContextMenuItem(
+    label = stringResource(Res.string.session_open_folder),
+    icon = LemonadeIcons.ExternalLink,
+    onClick = { onEvent(WorkspaceEvent.OpenSessionFolder(menu.folderPath)) },
+  )
   if (menu.canStartSubSession) {
     ContextMenuDivider()
     ContextMenuItem(

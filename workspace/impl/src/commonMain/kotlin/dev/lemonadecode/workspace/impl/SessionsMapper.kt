@@ -42,18 +42,23 @@ internal object SessionsMapper {
     home: String,
     drag: SessionDrag?,
   ): SessionNavigationModel = when (style) {
-    NavigationStyle.Flat -> SessionNavigationModel.Flat(
-      sessions.map { session ->
-        SessionListRowModel(
-          id = session.id.value,
-          name = session.displayName,
-          meta = meta(session, home),
-          status = session.status.toModel(),
-          selected = session.id == selected?.id,
-          isSubSession = session.parentId != null,
-        )
-      },
-    )
+    NavigationStyle.Flat -> {
+      val moves = Moves(sessions)
+      SessionNavigationModel.Flat(
+        sessions.map { session ->
+          SessionListRowModel(
+            id = session.id.value,
+            name = session.displayName,
+            meta = meta(session, home),
+            status = session.status.toModel(),
+            selected = session.id == selected?.id,
+            isSubSession = session.parentId != null,
+            canMoveUp = moves.canMoveUp(session),
+            canMoveDown = moves.canMoveDown(session),
+          )
+        },
+      )
+    }
     NavigationStyle.Tree -> {
       val rows = treeRows(sessions, selected, folded, home)
       SessionNavigationModel.Tree(rows, drag = drag?.let { drag(sessions, rows, it) })
@@ -84,15 +89,32 @@ internal object SessionsMapper {
     return SessionDragModel(sessionId = id.value, drop = drop)
   }
 
-  fun tiles(sessions: List<Session>, selected: Session?): List<SessionTileModel> = sessions.map { session ->
-    SessionTileModel(
-      id = session.id.value,
-      name = session.displayName,
-      initials = initials(session.displayName),
-      status = session.status.toModel(),
-      selected = session.id == selected?.id,
-      isSubSession = session.parentId != null,
-    )
+  fun tiles(sessions: List<Session>, selected: Session?): List<SessionTileModel> {
+    val moves = Moves(sessions)
+    return sessions.map { session ->
+      SessionTileModel(
+        id = session.id.value,
+        name = session.displayName,
+        initials = initials(session.displayName),
+        status = session.status.toModel(),
+        selected = session.id == selected?.id,
+        isSubSession = session.parentId != null,
+        canMoveUp = moves.canMoveUp(session),
+        canMoveDown = moves.canMoveDown(session),
+      )
+    }
+  }
+
+  /**
+   * Whether each session has a sibling above or below it to move past, one place at a time. Rows and
+   * tiles offer those moves to assistive technology; a pointer drags instead.
+   */
+  private class Moves(sessions: List<Session>) {
+    private val ends = sessions.groupBy { it.parentId }.mapValues { (_, siblings) -> siblings.first().id to siblings.last().id }
+
+    fun canMoveUp(session: Session): Boolean = ends[session.parentId]?.first != session.id
+
+    fun canMoveDown(session: Session): Boolean = ends[session.parentId]?.second != session.id
   }
 
   /**
@@ -130,7 +152,6 @@ internal object SessionsMapper {
   /**
    * The right-click menu of [session]. Sub-sessions can be started from it where the list nests
    * them. [renaming] shows the name field; [newWorktree], the field for a new worktree's branch.
-   * It moves the session up or down among its [siblings], it included.
    */
   fun menu(
     session: Session,
@@ -138,7 +159,6 @@ internal object SessionsMapper {
     home: String,
     renaming: Boolean,
     newWorktree: WorktreeBranchModel? = null,
-    siblings: List<Session>,
   ): SessionMenuModel {
     val folder = abbreviateHome(session.workingDirectory, home)
     return SessionMenuModel(
@@ -151,8 +171,6 @@ internal object SessionsMapper {
       worktreeAvailable = session.repositoryRoot != null,
       rename = if (renaming) SessionRenameModel(name = session.displayName, automaticName = session.name) else null,
       newWorktree = newWorktree,
-      canMoveUp = siblings.isNotEmpty() && siblings.first().id != session.id,
-      canMoveDown = siblings.isNotEmpty() && siblings.last().id != session.id,
     )
   }
 
@@ -234,6 +252,7 @@ internal object SessionsMapper {
     fun ancestors(session: Session): List<Session> = generateSequence(session.parentId?.let(byId::get)) { it.parentId?.let(byId::get) }.toList().reversed()
     fun descendants(id: SessionId): Int = children[id].orEmpty().sumOf { 1 + descendants(it.id) }
 
+    val moves = Moves(sessions)
     val selectedPath = selected?.let { ancestors(it) + it }.orEmpty()
     val onPath = selectedPath.map { it.id }.toSet()
 
@@ -278,6 +297,8 @@ internal object SessionsMapper {
         guides = guides,
         connector = connector,
         fold = if (hidden > 0) TreeFoldModel(folded = session.id in folded, descendantCount = hidden) else null,
+        canMoveUp = moves.canMoveUp(session),
+        canMoveDown = moves.canMoveDown(session),
       )
     }
   }

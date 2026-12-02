@@ -32,6 +32,7 @@ import dev.lemonadecode.review.fake.FakeReviewService
 import dev.lemonadecode.sessions.fake.FakeSessionService
 import dev.lemonadecode.settings.fake.FakeSettingsService
 import dev.lemonadecode.updates.fake.FakeUpdateService
+import dev.lemonadecode.workspace.impl.FakeFolderOpener
 import dev.lemonadecode.workspace.impl.WorkspacePresenter
 import dev.lemonadecode.workspace.impl.showcase.ShowcaseFixtures
 import dev.lemonadecode.workspace.ui.WorkspaceContent
@@ -54,6 +55,7 @@ class CommentTypingUiTest {
     mobileService = FakeMobileService(),
     soundPlayer = FakeSoundPlayer(),
     sessionImports = FakeSessionImportService(),
+    folderOpener = FakeFolderOpener(),
     clock = { 0L },
   )
   private val ar = SessionId("ar")

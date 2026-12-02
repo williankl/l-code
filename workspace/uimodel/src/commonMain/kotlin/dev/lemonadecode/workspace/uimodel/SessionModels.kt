@@ -41,7 +41,7 @@ public data class SessionMenuModel(
   val title: String,
   /** Its folder with `~` for home, and its branch: `~/code/storefront · feat/rate-limit`. */
   val location: String,
-  /** The folder, absolute, for "Copy folder path". */
+  /** The folder, absolute, for "Copy folder path" and "Open folder". */
   val folderPath: String,
   /** False where sub-sessions can't nest (the flat list): the sub-session items are left out. */
   val canStartSubSession: Boolean,
@@ -53,10 +53,6 @@ public data class SessionMenuModel(
   val rename: SessionRenameModel? = null,
   /** Set while the menu asks for a new worktree's branch instead of showing its items. */
   val newWorktree: WorktreeBranchModel? = null,
-  /** A sibling is above it to swap places with: Move up. With neither, the two items are left out. */
-  val canMoveUp: Boolean = false,
-  /** A sibling is below it to swap places with: Move down. */
-  val canMoveDown: Boolean = false,
 )
 
 /**
@@ -132,6 +128,10 @@ public data class SessionListRowModel(
   val status: SessionStatus,
   val selected: Boolean,
   val isSubSession: Boolean,
+  /** A sibling is above it to swap places with: assistive technology is offered Move up. */
+  val canMoveUp: Boolean = false,
+  /** A sibling is below it to swap places with: Move down. */
+  val canMoveDown: Boolean = false,
 )
 
 @Immutable
@@ -149,6 +149,10 @@ public data class SessionTreeRowModel(
   val connector: TreeConnectorModel?,
   /** Present when the row has descendants that can be folded away. */
   val fold: TreeFoldModel?,
+  /** A sibling is above it to swap places with: assistive technology is offered Move up. */
+  val canMoveUp: Boolean = false,
+  /** A sibling is below it to swap places with: Move down. */
+  val canMoveDown: Boolean = false,
 )
 
 /** A vertical rail passing this row on its way to a later sibling of an ancestor. */
@@ -181,6 +185,10 @@ public data class SessionTileModel(
   val status: SessionStatus,
   val selected: Boolean,
   val isSubSession: Boolean,
+  /** A sibling is above it to swap places with: assistive technology is offered Move up. */
+  val canMoveUp: Boolean = false,
+  /** A sibling is below it to swap places with: Move down. */
+  val canMoveDown: Boolean = false,
 )
 
 /**

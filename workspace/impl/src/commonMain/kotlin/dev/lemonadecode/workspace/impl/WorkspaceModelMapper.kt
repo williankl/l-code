@@ -5,7 +5,6 @@ import dev.lemonadecode.domain.review.Review
 import dev.lemonadecode.domain.session.ArchivedSession
 import dev.lemonadecode.domain.session.BranchName
 import dev.lemonadecode.domain.session.Session
-import dev.lemonadecode.domain.session.SessionOrder
 import dev.lemonadecode.domain.session.SessionStatus
 import dev.lemonadecode.domain.session.SubSessionLocation
 import dev.lemonadecode.domain.session.SubSessionPlan
@@ -116,7 +115,6 @@ internal object WorkspaceModelMapper {
             newWorktree = view.worktreeBranch?.takeIf { view.namingWorktree == session.id }?.let {
               worktreeBranch(it, input.menuWorktreePlan, view.takenBranch, input.homeDirectory)
             },
-            siblings = SessionOrder.siblings(sessions, session.id),
           )
         },
         archived = SessionsMapper.archived(input.archived.filterNot { it.id in view.restoring }, open = view.archivedOpen, home = input.homeDirectory),
